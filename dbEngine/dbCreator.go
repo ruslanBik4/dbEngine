@@ -131,6 +131,7 @@ func NewParserCfgDDL(db *DB, table Table) *ParserCfgDDL {
 		t.updateTable,
 		t.updateView,
 		t.addComment,
+		t.updateConstraint,
 		t.updateIndex,
 		t.skipPartition,
 		t.performsInsert,

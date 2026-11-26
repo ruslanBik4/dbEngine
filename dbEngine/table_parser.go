@@ -13,42 +13,31 @@ import (
 )
 
 func (p *ParserCfgDDL) updateTable(ddl string) bool {
-	fields := regTable.FindStringSubmatch(ddl)
-	if len(fields) == 0 {
+	def, ok := parseCreateTable(ddl)
+	if !ok {
 		return false
 	}
 
-	for i, name := range regTable.SubexpNames() {
-		if !(i < len(fields)) {
-			return false
+	if def.Name != p.Name() {
+		p.err = errors.Errorf("bad table name '%s'", def.Name)
+		return false
+	}
+	p.line++
+
+	newNotNulls, sqlDefaults := p.chkColumns(def.Columns)
+
+	if p.updDLL != nil {
+		if len(newNotNulls) > 0 {
+			p.writeNotNullColumns(newNotNulls)
 		}
 
-		switch name {
-		case "":
-		case "name":
-			if fields[i] != p.Name() {
-				p.err = errors.Errorf("bad table name '%s'", fields[i])
-				return false
-			}
-			p.line++
-		case "builderOpts":
+		p.writeColumns(p.updDLL.String() + sqlDefaults.String())
 
-			newNotNulls, sqlDefaults := p.chkColumns(fields[i])
+		p.updDLL = nil
+		p.err = nil
 
-			if p.updDLL != nil {
-				if len(newNotNulls) > 0 {
-					p.writeNotNullColumns(newNotNulls)
-				}
-
-				p.writeColumns(p.updDLL.String() + sqlDefaults.String())
-
-				p.updDLL = nil
-				p.err = nil
-
-				if err := p.Table.GetColumns(p.DB.ctx, p.DB.Types); err != nil {
-					logs.ErrorLog(err, "during reread table columns")
-				}
-			}
+		if err := p.Table.GetColumns(p.DB.ctx, p.DB.Types); err != nil {
+			logs.ErrorLog(err, "during reread table columns")
 		}
 	}
 
@@ -93,29 +82,22 @@ func (p *ParserCfgDDL) writeNotNullColumns(newNotNulls []string) {
 	}
 }
 
-func (p *ParserCfgDDL) chkColumns(columns string) (newNotNulls []string, sqlDefaults *strings.Builder) {
-	nameFields := strings.Split(columns, ",\n")
+func (p *ParserCfgDDL) chkColumns(columns []ddlColumnDef) (newNotNulls []string, sqlDefaults *strings.Builder) {
 	newNotNulls = make([]string, 0)
 	sqlDefaults = &strings.Builder{}
 
-	for i, name := range nameFields {
+	for i, column := range columns {
 		p.line++
-		title := regField.FindStringSubmatch(name)
-		if len(title) < 3 ||
-			strings.HasPrefix(strings.ToLower(title[1]), "unique") ||
-			strings.HasPrefix(strings.ToLower(title[1]), "primary") ||
-			strings.HasPrefix(strings.ToLower(title[1]), "constraint") {
+		sAlter, colName, colDefine := column.Full, column.Name, column.Define
+		if colDefine == "" {
+			logWarning("COLUMN", p.filename, colName+" has't type definition", i+1)
 			continue
 		}
 
-		sAlter, colName, colDefine := title[0], title[1], title[2]
 		defaults := ""
 		if newDef := RegDefault.FindStringSubmatch(colDefine); len(newDef) > 0 {
 			defaults = newDef[1]
 		}
-		//if strings.IndexRune(colName, ' ') > 0 && !(strings.HasPrefix(colName, `"`) && strings.HasSuffix(colName, `"`)) {
-		//	colName = `"` + colName + `"`
-		//}
 		if strings.HasPrefix(colName, `"`) {
 			colName = strings.Trim(colName, `"`)
 		} else {
@@ -123,7 +105,7 @@ func (p *ParserCfgDDL) chkColumns(columns string) (newNotNulls []string, sqlDefa
 		}
 
 		if col := p.FindColumn(colName); col == nil {
-			if strings.Contains(sAlter, "not null") {
+			if regNotNull.MatchString(sAlter) {
 				if defaults > "" {
 					newNotNulls = append(newNotNulls, colName)
 				} else {
@@ -151,9 +133,7 @@ func (p *ParserCfgDDL) chkAlterBuilder() {
 }
 
 func (p *ParserCfgDDL) addColumn(sAlter string) {
-	if strings.Contains(sAlter, "not null") {
-		sAlter = strings.ReplaceAll(sAlter, "not null", "")
-	}
+	sAlter = regNotNull.ReplaceAllString(sAlter, "")
 
 	p.chkAlterBuilder()
 	p.updDLL.WriteString(" ADD COLUMN " + sAlter)
