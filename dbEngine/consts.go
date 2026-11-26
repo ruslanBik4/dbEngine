@@ -66,6 +66,9 @@ var (
 	regPartitionTable   = regexp.MustCompile(`create\s+table(?:\s+if\s+not\s+exists)?\s+(\w+)\s+partition`)
 	regFieldName        = regexp.MustCompile(`^"[^"]+"|\w+$`)
 	RegDefault          = regexp.MustCompile(`(?i)default\s+(\(?[\w.+\s]*(?:'[^']*')?(?:\s*::\s*\w+)?\)?)`)
+	regCreateExtension  = regexp.MustCompile(`(?is)^\s*create\s+extension\s+(?:if\s+not\s+exists\s+)?("[^"]+"|\w+)(.*)$`)
+	regExtVersion       = regexp.MustCompile(`(?is)\bversion\s+('[^']+'|"[^"]+"|[\w.]+)`)
+	regCreateRole       = regexp.MustCompile(`(?is)^\s*create\s+(?:role|user|group)\s+(?:if\s+not\s+exists\s+)?("[^"]+"|\w+)`)
 	regView             = regexp.MustCompile(`create\s+or\s+replace\s+view\s+(?P<name>\w+)\s+(with\s*\([\w,=\s]+\)\s*)?as\s+select`)
 	regRelationNotExist = regexp.MustCompile(`relation\s+"(\w+)" does not exist`)
 	regTypeNotExist     = regexp.MustCompile(`type\s+"(\w+)"\s+does not exist`)
@@ -95,3 +98,8 @@ var (
 )
 
 const ErrCannotAlterColumnUsedView = "cannot alter type of a column used by a view or rule"
+
+const (
+	sqlGetExtension = `SELECT extversion FROM pg_extension WHERE extname = $1`
+	sqlGetRole      = `SELECT rolname FROM pg_roles WHERE rolname = $1`
+)

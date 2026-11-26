@@ -269,19 +269,51 @@ func (db *DB) readAndReplaceRoles(path string, info os.DirEntry, err error) erro
 		if err != nil {
 			return err
 		}
-		ddlType := gotools.BytesToString(ddl)
 		fileName := filepath.Base(path)
-		roleName := strings.ToLower(strings.TrimSuffix(fileName, ext))
-		// this local err - not return for parent method
-		err = db.Conn.ExecDDL(db.ctx, ddlType)
-		if IsErrorAlreadyExists(err) {
-		} else if err != nil {
-			logError(err, ddlType, fileName)
-			return err
-		} else {
-			logs.StatusLog("New role added to DB", roleName)
+		for _, sql := range splitStatements(gotools.BytesToString(ddl)) {
+			sql, _ = trimLeadingComments(sql)
+			if sql = strings.TrimSpace(sql); sql == "" {
+				continue
+			}
+			if err := db.execRoleSQL(sql, fileName); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
+}
+
+// execRoleSQL runs sql from roles folder, CREATE ROLE|USER|GROUP runs only if role doesn't exist
+func (db *DB) execRoleSQL(sql, fileName string) error {
+	if m := regCreateRole.FindStringSubmatch(sql); m != nil {
+		roleName := unquoteIdent(m[1])
+		res, err := db.Conn.SelectToMap(db.ctx, sqlGetRole, roleName)
+		if err != nil {
+			logs.ErrorLog(err, "read role %s", roleName)
+		} else if len(res) > 0 {
+			return nil
+		}
+
+		// this local err - not return for parent method
+		err = db.Conn.ExecDDL(db.ctx, sql)
+		switch {
+		case err == nil:
+			logs.StatusLog("New role added to DB", roleName)
+		case IsErrorAlreadyExists(err):
+		default:
+			logError(err, sql, fileName)
+			return err
+		}
+
+		return nil
+	}
+
+	err := db.Conn.ExecDDL(db.ctx, sql)
+	if err != nil && !IsErrorAlreadyExists(err) {
+		logError(err, sql, fileName)
+		return err
+	}
+
 	return nil
 }
 

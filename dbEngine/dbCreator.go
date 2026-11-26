@@ -5,6 +5,7 @@
 package dbEngine
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -132,6 +133,7 @@ func NewParserCfgDDL(db *DB, table Table) *ParserCfgDDL {
 		t.updateView,
 		t.addComment,
 		t.updateConstraint,
+		t.updateIndexDef,
 		t.updateIndex,
 		t.skipPartition,
 		t.performsInsert,
@@ -148,12 +150,13 @@ func NewParserCfgDDL(db *DB, table Table) *ParserCfgDDL {
 // Parse perform queries from ddl text
 func (p *ParserCfgDDL) Parse(ddl string) error {
 	p.line = 1
-	for sql := range strings.SplitSeq(ddl, ";") {
+	for _, sql := range splitStatements(ddl) {
 
 		next_line := p.line + strings.Count(sql, "\n")
-		sql = strings.TrimSpace(strings.TrimPrefix(sql, "\n"))
-		if !(sql == "" || strings.TrimSpace(strings.Replace(sql, "\n", "", -1)) == "" ||
-			strings.HasPrefix(sql, "--")) {
+		// leading comments & empty lines aren't a part of statement, but count for line numbers
+		sql, skipped := trimLeadingComments(sql)
+		p.line += skipped
+		if sql = strings.TrimSpace(sql); sql > "" {
 			if err := p.execSql(sql); err != nil {
 				logError(err, ddl, p.filename)
 			}
@@ -181,11 +184,30 @@ func (p *ParserCfgDDL) execSql(sql string) error {
 }
 
 func (p *ParserCfgDDL) performsCreateExt(ddl string) bool {
-	if !strings.HasPrefix(strings.ToLower(ddl), "create extension") {
+	m := regCreateExtension.FindStringSubmatch(ddl)
+	if m == nil {
 		return false
 	}
 
-	p.runDDL(ddl)
+	name, version := unquoteIdent(m[1]), ""
+	if v := regExtVersion.FindStringSubmatch(m[2]); v != nil {
+		version = strings.Trim(v[1], `'"`)
+	}
+
+	res, err := p.DB.Conn.SelectToMap(p.DB.ctx, sqlGetExtension, name)
+	if err != nil {
+		logs.ErrorLog(err, "read extension %s", name)
+		p.runDDL(ddl)
+		return true
+	}
+
+	installed, ok := res["extversion"].(string)
+	switch {
+	case !ok:
+		p.runDDL(ddl)
+	case version > "" && version != installed:
+		p.runDDL(fmt.Sprintf("ALTER EXTENSION %s UPDATE TO '%s'", quoteIdentIfNeed(name), strings.ReplaceAll(version, "'", "''")))
+	}
 
 	return true
 }

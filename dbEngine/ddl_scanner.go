@@ -148,6 +148,54 @@ func splitTopLevel(s string, sep byte) []string {
 	return append(res, s[last:])
 }
 
+// splitStatements splits ddl script by ';' which are out of 'strings', "identifiers",
+// $$dollar quoted$$ bodies and comments
+func splitStatements(s string) []string {
+	res := make([]string, 0)
+	last := 0
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; c {
+		case '\'', '"':
+			i = skipQuoted(s, i, c)
+		case '$':
+			i = skipDollarQuoted(s, i)
+		case '-':
+			if i+1 < len(s) && s[i+1] == '-' {
+				i = skipLineComment(s, i)
+			}
+		case '/':
+			if i+1 < len(s) && s[i+1] == '*' {
+				i = skipBlockComment(s, i)
+			}
+		case ';':
+			res = append(res, s[last:i])
+			last = i + 1
+		}
+	}
+
+	return append(res, s[last:])
+}
+
+// trimLeadingComments removes spaces, -- and /* */ comments at the beginning of statement,
+// returns rest of statement & count of removed lines
+func trimLeadingComments(s string) (string, int) {
+	i := 0
+	for i < len(s) {
+		switch {
+		case isSpace(rune(s[i])):
+			i++
+		case strings.HasPrefix(s[i:], "--"):
+			i = skipLineComment(s, i)
+		case strings.HasPrefix(s[i:], "/*"):
+			i = skipBlockComment(s, i) + 1
+		default:
+			return s[i:], strings.Count(s[:i], "\n")
+		}
+	}
+
+	return "", strings.Count(s, "\n")
+}
+
 // stripSQLComments removes -- and /* */ comments outside quotes
 func stripSQLComments(s string) string {
 	if !strings.Contains(s, "--") && !strings.Contains(s, "/*") {

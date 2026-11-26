@@ -2,6 +2,7 @@ package dbEngine
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -88,6 +89,47 @@ func TestParseCreateTable(t *testing.T) {
 	} {
 		if _, ok := parseCreateTable(ddl); ok {
 			t.Errorf("must not parse %q", ddl)
+		}
+	}
+}
+
+func TestSplitStatements(t *testing.T) {
+	ddl := `CREATE TABLE user_credits (id serial, note text default 'a;b');
+-- user's comment; with semicolon
+COMMENT ON TABLE user_credits IS 'credits of users for generating sites from Figma (projects/credits.go); the moves are in credit_moves';
+COMMENT ON COLUMN user_credits.note IS 'it''s; ok';
+/* block; comment */
+CREATE FUNCTION f() RETURNS int AS $$ BEGIN RETURN 1; END $$ LANGUAGE plpgsql;
+ALTER TABLE users ADD CONSTRAINT valid_email_check CHECK (email ~ '^[a-z0-9.!#$%&''*+/=?^_` + "`" + `{|}~-]+@[a-z]+$')`
+	got := splitStatements(ddl)
+	if len(got) != 5 {
+		t.Fatalf("got %d statements: %q", len(got), got)
+	}
+	if !strings.HasSuffix(got[1], "the moves are in credit_moves'") || !strings.Contains(got[1], "COMMENT ON TABLE") {
+		t.Errorf("comment statement broken: %q", got[1])
+	}
+	if !strings.HasSuffix(got[3], "LANGUAGE plpgsql") || !strings.HasSuffix(got[4], "$')") {
+		t.Errorf("function or constraint broken: %q | %q", got[3], got[4])
+	}
+	// lines must be kept for line numbers in logs
+	if n := strings.Count(strings.Join(got, ";"), "\n"); n != strings.Count(ddl, "\n") {
+		t.Errorf("lines %d != %d", n, strings.Count(ddl, "\n"))
+	}
+}
+
+func TestTrimLeadingComments(t *testing.T) {
+	for _, tt := range []struct {
+		in, want string
+		lines    int
+	}{
+		{"\n-- user's comment; x\n/* a\n b */\n  COMMENT ON TABLE t IS 'x'", "COMMENT ON TABLE t IS 'x'", 4},
+		{"\n-- only comment\n", "", 2},
+		{"CREATE TABLE t (id int -- comment\n)", "CREATE TABLE t (id int -- comment\n)", 0},
+		{"-- unterminated", "", 0},
+	} {
+		got, lines := trimLeadingComments(tt.in)
+		if got != tt.want || lines != tt.lines {
+			t.Errorf("trimLeadingComments(%q) = %q, %d; want %q, %d", tt.in, got, lines, tt.want, tt.lines)
 		}
 	}
 }

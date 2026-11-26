@@ -55,7 +55,6 @@ func (l *pgxLog) chkError(msg string, data map[string]any) {
 	if hasSQL {
 		sql = gotools.StartEndString(sql, 200)
 		logs.CustomLog(logs.DEBUG, "[PGX]", "sgl", 0, sql, logs.FgErr)
-		logs.StatusLog(msg, data)
 	}
 
 	l.chkErrorType(msg, data, data["err"], sql)
