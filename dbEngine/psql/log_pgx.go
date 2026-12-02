@@ -62,6 +62,13 @@ func (l *pgxLog) chkError(msg string, data map[string]any) {
 }
 
 func (l *pgxLog) chkErrorType(msg string, data map[string]any, err any, sql string) {
+	// a deadline or a cancel of the caller (no free connection in time, a closed
+	// request) is not an error of the database: the caller gets it and decides
+	if e, ok := err.(error); ok && (errors.Is(e, context.DeadlineExceeded) || errors.Is(e, context.Canceled)) {
+		logs.DebugLog("[PGX] %s: %v after %v, pool: %s", msg, e, data["time"], l.pool.GetStat())
+		return
+	}
+
 	switch err := err.(type) {
 	case nil:
 		logs.DebugLog(msg, data)

@@ -464,7 +464,10 @@ func (c *Conn) withRows(ctx context.Context, acquireTimeout time.Duration, sql s
 
 	conn, err := c.Acquire(acqCtx)
 	if err != nil {
-		return errors.Wrap(err, "c.Acquire")
+		// the state of the pool tells why: all connections busy (Acquired = max) -
+		// a leak or too small a pool (PGX_MAX_CONNS); none busy - the database
+		// does not answer
+		return errors.Wrapf(err, "c.Acquire (%s) for %s", c.GetStat(), sql)
 	}
 
 	defer conn.Release()
