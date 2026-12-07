@@ -83,11 +83,11 @@ languages: ## regenerate, build and run the C#, Rust, Kotlin and C++ examples (n
 	cd examples/languages/kotlin && gradle --no-daemon run --args="$$PWD/../shop.db"
 	cd examples/languages/cpp && cmake -S . -B build && cmake --build build && ./build/shop ../shop.db
 
-x402: ## vet and test cmd/x402-server (its own module)
-	cd cmd/x402-server && go vet ./... && go test -race -count=1 ./...
+x402: ## vet and test x402pay and its server (own module)
+	cd x402pay && go vet ./... && go test -race -count=1 ./...
 
-x402-image: ## build the Docker image of cmd/x402-server
-	docker build -f cmd/x402-server/Dockerfile -t dbengine-codegen .
+x402-image: ## build the Docker image of x402pay/cmd/x402-server
+	docker build -f x402pay/cmd/x402-server/Dockerfile -t dbengine-codegen .
 
 db-up-all: ## start PostgreSQL, MySQL, MariaDB and Oracle in Docker
 	docker compose --profile all up -d --wait

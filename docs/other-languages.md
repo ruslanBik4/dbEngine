@@ -46,7 +46,7 @@ if err != nil {
 err = csharp.Generate(s, csharp.Options{Dst: "Data", Namespace: "Shop.Data"})
 ```
 
-[`cmd/x402-server`](../cmd/x402-server) offers this as a paid HTTP API, see
+[`generators/codegenapi`](../generators/codegenapi) and [`x402pay`](../x402pay) offer this as a paid HTTP API, see
 [Paid codegen API](x402-service.md).
 
 ## What is generated

@@ -8,12 +8,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added: paid code generation API (x402)
 
-- `cmd/x402-server`: the C#, Rust, Kotlin and C++ generators as an HTTP API. `POST /v1/generate`
-  takes `CREATE TABLE` statements and returns the generated files; it is paid per call in USDC
-  with the x402 protocol (Base Sepolia by default, Base mainnet with CDP keys) and declares Bazaar
-  discovery metadata, so x402 marketplaces can index it. Free `POST /v1/preview`, `GET /`,
-  `GET /openapi.json` and `GET /healthz`. Requests that fail validation are not charged.
-  Separate Go module, Dockerfile, guide `docs/x402-service.md`.
+- `generators/codegenapi`: the C#, Rust, Kotlin and C++ generators as an HTTP API core without a
+  framework: request validation, generation into memory, preview of the tables read from the DDL,
+  JSON Schemas, examples and OpenAPI document.
+- `x402pay` (own Go module): pay-per-call in USDC with the x402 protocol (Base Sepolia by default,
+  Base mainnet with CDP keys) for the generate route, with Bazaar discovery metadata so x402
+  marketplaces can index it. `Paywall.Middleware()` for net/http, `Paywall.Wrap()` for fasthttp and
+  httpgo handlers; requests that fail validation are not charged.
+- `x402pay/cmd/x402-server`: the standalone server (`POST /v1/generate` paid, `POST /v1/preview`,
+  `GET /`, `GET /openapi.json`, `GET /healthz`), Dockerfile, guide `docs/x402-service.md`.
 - `schema.FromDDL`: reads tables, types, primary keys, unique keys, identity/serial/auto
   increment columns and comments from DDL text for all five databases, without a connection.
   Checked to give the same result as `schema.FromDB` on live PostgreSQL, MySQL, MariaDB, SQLite

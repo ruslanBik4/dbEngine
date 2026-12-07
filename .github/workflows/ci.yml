@@ -192,18 +192,18 @@ jobs:
 
       - uses: actions/setup-go@v6
         with:
-          go-version-file: cmd/x402-server/go.mod
-          cache-dependency-path: cmd/x402-server/go.sum
+          go-version-file: x402pay/go.mod
+          cache-dependency-path: x402pay/go.sum
 
       - name: Vet and test
-        working-directory: cmd/x402-server
+        working-directory: x402pay
         run: |
           go mod verify
           go vet ./...
           go test -race -count=1 ./...
 
       - name: Docker image
-        run: docker build -f cmd/x402-server/Dockerfile -t dbengine-codegen .
+        run: docker build -f x402pay/cmd/x402-server/Dockerfile -t dbengine-codegen .
 
   lint:
     runs-on: ubuntu-latest

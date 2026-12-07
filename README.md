@@ -232,8 +232,9 @@ See [docs/other-languages.md](docs/other-languages.md) and [examples/languages](
 
 No database at hand? `schema.FromDDL` reads the same tables from `CREATE TABLE` statements (including `pg_dump -s` and
 `mysqldump --no-data` output), and
-[`cmd/x402-server`](cmd/x402-server) serves the generators as a paid HTTP API for AI agents (USDC per call
-over [x402](https://www.x402.org)) — see [docs/x402-service.md](docs/x402-service.md).
+[`generators/codegenapi`](generators/codegenapi) turns the generators into an HTTP API that
+[`x402pay`](x402pay) sells to AI agents (USDC per call over [x402](https://www.x402.org)), standalone or inside your own
+server — see [docs/x402-service.md](docs/x402-service.md).
 
 ## Documentation
 
@@ -266,7 +267,8 @@ over [x402](https://www.x402.org)) — see [docs/x402-service.md](docs/x402-serv
 | [`generators/go`](generators/go)                                                                                            | Go code generator used by `cmd/generate_db`                                                      |
 | [`generators/csharp`](generators/csharp), [`rust`](generators/rust), [`kotlin`](generators/kotlin), [`cpp`](generators/cpp) | generators for other languages, on the language-neutral [`generators/schema`](generators/schema) |
 | [`dbEngine/mock`](dbEngine/mock)                                                                                            | testify mocks for unit tests                                                                     |
-| [`cmd/x402-server`](cmd/x402-server)                                                                                        | code generation as a paid HTTP API (x402, USDC); its own Go module                               |
+| [`generators/codegenapi`](generators/codegenapi)                                                                            | the code generation API (validation, generation, OpenAPI), framework-free                        |
+| [`x402pay`](x402pay)                                                                                                        | x402 payments for that API: net/http and fasthttp; own Go module + server                        |
 
 ## Used by
 

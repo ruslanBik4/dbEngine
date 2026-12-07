@@ -2,27 +2,13 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-// Command x402-server is a paid HTTP API over the dbEngine generators: an AI
-// agent (or any client) posts SQL CREATE TABLE statements and gets models and
-// data-access code for C# (Dapper), Rust (sqlx), Kotlin (Exposed) or C++ (SOCI).
-// Every generation is paid per call in USDC with the x402 protocol; the route
-// carries Bazaar discovery metadata, so x402 marketplaces index it after the
-// first settled payment.
+// Command x402-server serves the dbEngine code generation API on its own: an
+// AI agent (or any client) posts SQL CREATE TABLE statements and gets models
+// and data-access code for C# (Dapper), Rust (sqlx), Kotlin (Exposed) or C++
+// (SOCI). Every generation is paid per call in USDC with the x402 protocol.
 //
-// Configuration (environment):
-//
-//	X402_PAY_TO           wallet (0x...) that receives the payments - required
-//	X402_NETWORK          eip155:84532 (Base Sepolia, default) or eip155:8453 (Base)
-//	X402_PRICE            price of one generation, default "$0.01"
-//	X402_FACILITATOR_URL  default https://x402.org/facilitator (testnet), or the
-//	                      CDP facilitator when CDP keys are set
-//	CDP_API_KEY_ID        CDP API key for the CDP facilitator (needed for mainnet
-//	CDP_API_KEY_SECRET    and for the CDP Bazaar / agentic.market listing)
-//	PUBLIC_URL            https://... address agents use, put into the metadata
-//	PORT                  listen port, default 8080
-//	MAX_DDL_BYTES         default 262144
-//	MAX_TABLES            default 300
-//	X402_FREE=1           no payments - local development only
+// Configuration is read from the environment, see x402pay.LoadConfig; PORT is
+// the listen port (default 8080).
 //
 // Endpoints: POST /v1/generate (paid), POST /v1/preview, GET /, GET /openapi.json,
 // GET /healthz (free).
@@ -39,10 +25,10 @@ import (
 	"syscall"
 	"time"
 
-	x402 "github.com/x402-foundation/x402/go/v2"
 	x402http "github.com/x402-foundation/x402/go/v2/http"
-	"github.com/x402-foundation/x402/go/v2/http/nethttp"
-	evm "github.com/x402-foundation/x402/go/v2/mechanisms/evm/exact/server"
+
+	"github.com/ruslanBik4/dbEngine/generators/codegenapi"
+	"github.com/ruslanBik4/dbEngine/x402pay"
 )
 
 func main() {
@@ -54,30 +40,29 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	cfg, err := loadConfig(osGetenv)
+	cfg, err := x402pay.LoadConfig(os.Getenv)
 	if err != nil {
 		return err
 	}
 
-	var paywall func(http.Handler) http.Handler
+	var paywall *x402pay.Paywall
 	if cfg.Free {
 		logger.Warn("X402_FREE=1: payments are off, do not run it so in public")
 	} else {
-		fc := &x402http.FacilitatorConfig{URL: cfg.FacilitatorURL, Timeout: 60 * time.Second}
-		if cfg.CDPKeyID != "" {
-			a, err := newCDPAuth(cfg.FacilitatorURL, cfg.CDPKeyID, cfg.CDPKeySecret)
-			if err != nil {
+		if paywall, err = x402pay.New(cfg, codegenapi.GeneratePath, nil); err != nil {
+			return err
+		}
+		if err := paywall.Initialize(context.Background()); err != nil {
+			if x402http.IsFatalStartupInitError(err) {
 				return err
 			}
-			fc.AuthProvider = a
-		}
-		if paywall, err = cfg.paywall(x402http.NewHTTPFacilitatorClient(fc)); err != nil {
-			return err
+			logger.Warn("facilitator is not reachable yet, the first paid request retries", "err", err)
 		}
 	}
 
+	addr := ":" + valueOr(os.Getenv("PORT"), "8080")
 	srv := &http.Server{
-		Addr:              cfg.Addr,
+		Addr:              addr,
 		Handler:           newService(cfg, logger).handler(paywall),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -90,7 +75,7 @@ func run(logger *slog.Logger) error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	logger.Info("listening", "addr", cfg.Addr, "network", cfg.Network, "price", cfg.Price,
+	logger.Info("listening", "addr", addr, "network", cfg.Network, "price", cfg.Price,
 		"facilitator", cfg.FacilitatorURL, "free", cfg.Free)
 
 	select {
@@ -105,43 +90,40 @@ func run(logger *slog.Logger) error {
 	return srv.Shutdown(shutdown)
 }
 
-// paywall is the x402 middleware for the paid route.
-func (cfg *config) paywall(facilitator x402.FacilitatorClient) (func(http.Handler) http.Handler, error) {
-	routes, err := cfg.routes()
-	if err != nil {
-		return nil, err
+func valueOr(v, def string) string {
+	if v == "" {
+		return def
 	}
 
-	return nethttp.X402Payment(nethttp.Config{
-		Routes:      routes,
-		Facilitator: facilitator,
-		Schemes:     []nethttp.SchemeConfig{{Network: x402.Network(cfg.Network), Server: evm.NewExactEvmScheme()}},
-		Timeout:     60 * time.Second,
-	}), nil
+	return v
 }
 
 type service struct {
-	cfg *config
+	cfg *x402pay.Config
 	log *slog.Logger
 }
 
-func newService(cfg *config, logger *slog.Logger) *service { return &service{cfg: cfg, log: logger} }
+func newService(cfg *x402pay.Config, logger *slog.Logger) *service {
+	return &service{cfg: cfg, log: logger}
+}
 
-func (s *service) handler(paywall func(http.Handler) http.Handler) http.Handler {
+func (s *service) handler(paywall *x402pay.Paywall) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.cfg.info()) })
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, codegenapi.Info("", s.cfg.Payment()))
+	})
+	mux.HandleFunc("GET "+codegenapi.HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("GET /openapi.json", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, s.cfg.openAPI())
+	mux.HandleFunc("GET "+codegenapi.OpenAPIPath, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, codegenapi.OpenAPI(s.cfg.PublicURL, "", s.cfg.Payment()))
 	})
-	mux.HandleFunc("POST "+previewPath, s.preview)
-	mux.HandleFunc("POST "+generatePath, s.generate)
+	mux.HandleFunc("POST "+codegenapi.PreviewPath, s.preview)
+	mux.HandleFunc("POST "+codegenapi.GeneratePath, s.generate)
 
 	var h http.Handler = mux
 	if paywall != nil {
-		h = paywall(h)
+		h = paywall.Middleware()(h)
 	}
 
 	return s.middleware(h)
@@ -152,7 +134,7 @@ func (s *service) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		r.Body = http.MaxBytesReader(rec, r.Body, int64(s.cfg.MaxDDLBytes)+16<<10)
+		r.Body = http.MaxBytesReader(rec, r.Body, int64(s.cfg.Limits.MaxDDLBytes)+16<<10)
 		defer func() {
 			if p := recover(); p != nil {
 				s.log.Error("panic", "path", r.URL.Path, "panic", p)
@@ -178,29 +160,29 @@ func (r *statusRecorder) WriteHeader(code int) {
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (s *service) preview(w http.ResponseWriter, r *http.Request) {
-	var req generateRequest
+	var req codegenapi.Request
 	if !s.decode(w, r, &req) {
 		return
 	}
-	sch, err := s.cfg.parse(&req, false)
+	sch, err := s.cfg.Limits.Parse(&req, false)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, preview(sch, req.Database))
+	writeJSON(w, http.StatusOK, codegenapi.Preview(sch, req.Database))
 }
 
 func (s *service) generate(w http.ResponseWriter, r *http.Request) {
-	var req generateRequest
+	var req codegenapi.Request
 	if !s.decode(w, r, &req) {
 		return
 	}
-	sch, err := s.cfg.parse(&req, true)
+	sch, err := s.cfg.Limits.Parse(&req, true)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	res, err := generate(sch, &req)
+	res, err := codegenapi.Generate(sch, &req)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -210,7 +192,7 @@ func (s *service) generate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-func (s *service) decode(w http.ResponseWriter, r *http.Request, req *generateRequest) bool {
+func (s *service) decode(w http.ResponseWriter, r *http.Request, req *codegenapi.Request) bool {
 	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
@@ -225,9 +207,8 @@ func (s *service) decode(w http.ResponseWriter, r *http.Request, req *generateRe
 }
 
 func (s *service) fail(w http.ResponseWriter, err error) {
-	var bad errBadRequest
-	if errors.As(err, &bad) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": bad.msg})
+	if codegenapi.IsBadRequest(err) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	s.log.Error("generate", "err", err)

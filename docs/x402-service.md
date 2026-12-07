@@ -1,6 +1,6 @@
 # Paid code generation API (x402)
 
-`cmd/x402-server` turns the dbEngine generators into a paid HTTP API. A client — usually an
+The dbEngine generators as a paid HTTP API. A client — usually an
 AI agent — posts SQL `CREATE TABLE` statements and gets back models and data-access code for
 C# (Dapper), Rust (sqlx), Kotlin (Exposed) or C++ (SOCI). No database is needed: the DDL is
 read by `schema.FromDDL`, which gives the same tables, types and keys as reading a live
@@ -9,6 +9,14 @@ PostgreSQL, MySQL, MariaDB, SQLite or Oracle database.
 Every generation is paid per call in USDC with [x402](https://www.x402.org): the server answers
 `402 Payment Required` with its price, the client signs a USDC authorization and repeats the
 request, a facilitator verifies and settles it. There are no accounts or API keys for buyers.
+
+Three pieces, so the API can run on its own or inside an existing server:
+
+| Package                                                 | What it does                                                                                                                                                                   | Dependencies            |
+|---------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------|
+| [`generators/codegenapi`](../generators/codegenapi)     | validates a request, reads the DDL, runs a generator, returns the files; JSON Schemas, examples, OpenAPI                                                                       | dbEngine only           |
+| [`x402pay`](../x402pay)                                 | x402 payments for the generate route: `Paywall.Middleware()` for net/http, `Paywall.Wrap()` for fasthttp/httpgo handlers; configuration from the environment; CDP API key auth | x402 SDK, own Go module |
+| [`x402pay/cmd/x402-server`](../x402pay/cmd/x402-server) | the standalone server and its Docker image                                                                                                                                     | both                    |
 
 ## Endpoints
 
@@ -57,14 +65,52 @@ the x402 middleware settles a payment only after a successful (2xx) answer.
 ## Run it locally
 
 ```sh
-cd cmd/x402-server
-X402_FREE=1 go run .              # no payments: development only
+cd x402pay
+X402_FREE=1 go run ./cmd/x402-server      # no payments: development only
 curl -s localhost:8080/v1/generate -d '{"database":"sqlite","language":"rust",
   "ddl":"CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"}'
 ```
 
-The server is its own Go module (`cmd/x402-server/go.mod`, with `replace` to the repository),
-so the x402 and Ethereum dependencies never reach users of the dbEngine library.
+`x402pay` is its own Go module (`x402pay/go.mod`, with `replace` to the repository), so the
+x402 and Ethereum dependencies never reach users of the dbEngine library.
+
+## Inside your own server
+
+The API can be mounted under any path of an existing site; gozaurus serves it from its gate as
+`/api/codegen/...`. With net/http:
+
+```go
+cfg, err := x402pay.LoadConfig(os.Getenv)
+pay, err := x402pay.New(cfg, "/api/codegen"+codegenapi.GeneratePath, nil)
+err = pay.Initialize(ctx)                   // asks the facilitator what it supports
+handler = pay.Middleware()(mux)             // mux serves the routes with codegenapi
+```
+
+With fasthttp handlers that return the answer, as httpgo's `apis.ApiRouteHandler` does:
+
+```go
+route.Fnc = pay.Wrap(generate)              // 402 without payment; settles after a < 400 answer
+```
+
+`Wrap` leaves writing the answer to the framework and puts the settlement into the
+`PAYMENT-RESPONSE` header. The payment header of a request is about 4 KB, so a fasthttp server
+needs `ReadBufferSize` above the default 4096 (16 KB is plenty).
+
+The gozaurus gate does exactly this in its `codegen` package: the routes are
+`/api/codegen/v1/generate` (paid), `/api/codegen/v1/preview`, `/api/codegen/` and
+`/api/codegen/openapi.json`, configured by the same `X402_*` variables (`PUBLIC_URL` falls back
+to `SITE_URL`) and switched off while `X402_PAY_TO` is not set.
+
+### Releasing for other modules
+
+`x402pay` is a nested module, so it is tagged with its folder as prefix. Both tags go on the
+same commit; `x402pay/go.mod` requires the dbEngine version of that commit:
+
+```sh
+git tag v1.2.22 && git tag x402pay/v0.1.0 && git push --tags
+# in the module that uses it (gozaurus):
+go get github.com/ruslanBik4/dbEngine@v1.2.22 github.com/ruslanBik4/dbEngine/x402pay@v0.1.0
+```
 
 ## Configuration
 
@@ -86,7 +132,7 @@ mainnet on the testnet-only x402.org facilitator.
 ## Deploy with Docker
 
 ```sh
-docker build -f cmd/x402-server/Dockerfile -t dbengine-codegen .     # from the repository root
+docker build -f x402pay/cmd/x402-server/Dockerfile -t dbengine-codegen .     # from the repository root
 docker run -d --restart unless-stopped -p 8080:8080 \
   -e X402_PAY_TO=0xYourWallet \
   -e PUBLIC_URL=https://codegen.example.com \
