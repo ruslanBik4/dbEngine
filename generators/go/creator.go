@@ -5,6 +5,8 @@
 package _go
 
 import (
+	"bytes"
+	"go/format"
 	"maps"
 	"os"
 	"path"
@@ -127,20 +129,31 @@ func NewCreator(DB *dbEngine.DB, cfg *CfgCreator) (*Creator, error) {
 
 // MakeInterfaceDB create interface of DB
 func (c *Creator) MakeInterfaceDB() error {
+	if conn, ok := c.isSQLDB(); ok {
+		return c.makeSQLDBDatabase(conn)
+	}
 
-	f, err := os.Create(path.Join(c.cfg.Dst, "database") + ".go")
-	if err != nil && !os.IsExist(err) {
-		// err.(*os.PathError).Err
+	var buf bytes.Buffer
+	if err := c.PrepareDatabase(&buf); err != nil {
+		return err
+	}
+
+	return writeGoFile(path.Join(c.cfg.Dst, "database")+".go", buf.Bytes())
+}
+
+// writeGoFile writes gofmt-ed source; on a format error the raw source is kept for inspection.
+func writeGoFile(name string, src []byte) error {
+	formatted, err := format.Source(src)
+	if err != nil {
+		logs.ErrorLog(err, "gofmt %s (file is written unformatted)", name)
+		formatted = src
+	}
+
+	if err := os.WriteFile(name, formatted, 0o644); err != nil {
 		return errors.Wrap(err, "creator")
 	}
 
-	defer func(f *os.File) {
-		err := f.Close()
-		if err != nil {
-			logs.ErrorLog(err, "close file '%s' failed", f.Name())
-		}
-	}(f)
-	return c.PrepareDatabase(f)
+	return nil
 }
 
 //	func (c *Creator) prepareReturn(r *psql.Routine) (string, string) {
@@ -205,24 +218,14 @@ func (c *Creator) prepareParams(r *psql.Routine, name string) (sParams string, s
 
 // MakeStruct create table interface with Columns operations
 func (c *Creator) MakeStruct(table dbEngine.Table) error {
-	logs.SetDebug(true)
-	f, err := os.Create(path.Join(c.cfg.Dst, table.Name()) + ".go")
-	if err != nil && !os.IsExist(err) {
-		// err.(*os.PathError).Err
-		return errors.Wrap(err, "creator")
+	if conn, ok := c.isSQLDB(); ok {
+		return c.makeSQLDBTable(conn, table)
 	}
+	var buf bytes.Buffer
+	c.PrepareTable(table).WriteTable(&buf, c.Schema)
+	tpl.NewColumnType(table).WriteColumnType(&buf)
 
-	defer func() {
-		err := f.Close()
-		if err != nil {
-			logs.ErrorLog(err)
-		}
-	}()
-
-	c.PrepareTable(table).WriteTable(f, c.Schema)
-	tpl.NewColumnType(table).WriteColumnType(f)
-
-	return err
+	return writeGoFile(path.Join(c.cfg.Dst, table.Name())+".go", buf.Bytes())
 }
 
 //	func (c *Creator) ChkTypes(col dbEngine.Column, propName string) (string, any) {

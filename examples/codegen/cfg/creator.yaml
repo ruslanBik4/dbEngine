@@ -1,0 +1,6 @@
+# Settings for cmd/generate_db (see generators/go.CfgCreator)
+dst: ./db           # output directory, its *.go files are replaced on every run
+excluded: # regular expressions of tables and routines to skip
+  - ^pg_
+  # objects of examples/migrations, when the examples share one database
+  - ^(orders|customers|customer_totals|order_count)$

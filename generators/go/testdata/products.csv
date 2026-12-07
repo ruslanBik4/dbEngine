@@ -1,0 +1,3 @@
+name                 ,full_name                    ,description                   ,contents         ,price ,id_category,id_countries,id_inventories
+"Shampoo, 250 ml    ","Keratin shampoo, 250 ml    ","<p>Gentle daily shampoo.</p>","water, glycerin",129.50,1          ,1           ,1
+"Conditioner, 250 ml","Keratin conditioner, 250 ml","<p>Light conditioner.</p>   ","water, oils    ",149.00,1          ,1           ,2

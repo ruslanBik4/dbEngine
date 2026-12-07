@@ -7,6 +7,7 @@ package psql
 import (
 	"fmt"
 	"go/types"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -263,7 +264,7 @@ func UdtNameToType(udtName string, dbTypes map[string]dbEngine.Types, tables map
 		"numrange", "cube", "point":
 		return typesExt.TStruct
 
-	case "json", "jsonb":
+	case "json", "jsonb", "_json", "_jsonb":
 		return types.UnsafePointer
 
 	case "char", "_char", "varchar", "_varchar", "text", "_text", "citext", "_citext",
@@ -299,10 +300,32 @@ func UdtNameToType(udtName string, dbTypes map[string]dbEngine.Types, tables map
 	}
 }
 
-const (
-	isNotNullable = "not null"
-	isDefineArray = "[]"
+const isNotNullable = "not null"
+
+var (
+	// regQuotedLiteral matches 'string literals' of a column definition (default values etc.)
+	regQuotedLiteral = regexp.MustCompile(`'(?:[^']|'')*'`)
+	// regEndOfType matches the first column constraint after the type of a column definition
+	regEndOfType = regexp.MustCompile(`\s(not\s+null|null|default|primary|references|check|unique|constraint|collate|generated)\b`)
+	// regArrayType matches array declarations: 'integer[]', 'int[3]', 'integer array'
+	regArrayType = regexp.MustCompile(`\[\d*]|\barray\b`)
 )
+
+// typeOfDefine returns the type part of a lower-cased column definition,
+// e.g. "jsonb" for "jsonb not null default '[]'".
+func typeOfDefine(colDefine string) string {
+	if loc := regEndOfType.FindStringIndex(colDefine); loc != nil {
+		return strings.TrimSpace(colDefine[:loc[0]])
+	}
+
+	return strings.TrimSpace(colDefine)
+}
+
+// isArrayDefine reports whether the type of a column definition is an array.
+// Brackets inside default values ("default '[]'") don't count.
+func isArrayDefine(colDefine string) bool {
+	return regArrayType.MatchString(typeOfDefine(colDefine))
+}
 
 var dataTypeAlias = map[string][]string{
 	"character varying":           {"varchar(255)", "varchar"},
@@ -334,8 +357,7 @@ func (col *Column) CheckAttr(colDefine string) (flags []dbEngine.FlagColumn) {
 	isTypeValid := isTypeValid(colDefine, col.DataType, a)
 
 	if isTypeValid {
-		if isArray != strings.Contains(colDefine, isDefineArray) {
-			logs.StatusLog(isArray, colDefine)
+		if isArray != isArrayDefine(colDefine) {
 			flags = append(flags, dbEngine.ChgToArray)
 		}
 		if strings.HasPrefix(col.DataType, "character") && (lenCol > 0) &&
@@ -348,7 +370,7 @@ func (col *Column) CheckAttr(colDefine string) (flags []dbEngine.FlagColumn) {
 		flags = append(flags, dbEngine.ChgType)
 	}
 
-	isNotNull := strings.Contains(colDefine, isNotNullable)
+	isNotNull := strings.Contains(regQuotedLiteral.ReplaceAllString(colDefine, "''"), isNotNullable)
 	if col.isNullable && isNotNull {
 		flags = append(flags, dbEngine.MustNotNull)
 	} else if !col.isNullable && !isNotNull {

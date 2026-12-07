@@ -1,68 +1,42 @@
-linters-settings:
-  govet:
-    check-shadowing: true
-  golint:
-    min-confidence: 0
-  gocyclo:
-    min-complexity: 10
-  maligned:
-    suggest-new: true
-  dupl:
-    threshold: 100
-  goconst:
-    min-len: 2
-    min-occurrences: 2
-  misspell:
-    locale: US
-  lll:
-    line-length: 120
-  gocritic:
-    enabled-tags:
-      - performance
-      - style
-      - experimental
-    disabled-checks:
-      - hugeParam
-      - wrapperFunc
-      - dupImport # https://github.com/go-critic/go-critic/issues/845
-      - whyNoLint
-
-linters:
-  enable-all: true
-  disable:
-    - maligned
-    - gochecknoglobals
-    - goimports
-    - gomnd
-    - wsl
-    - godox
-    - testpackage
-    - nestif
-    - funlen
-    - gocognit
-    - lll
-    - staticcheck
-    - godot
+# golangci-lint v2 configuration: https://golangci-lint.run/docs/configuration/
+# CI reports only issues introduced by a change (only-new-issues), so the
+# existing code base can be cleaned up step by step.
+version: "2"
 
 run:
-  skip-dirs:
-    - vendor
+  timeout: 5m
 
-issues:
-  exclude-rules:
-    - text: "weak cryptographic primitive"
-      linters:
-        - gosec
-    - path: _test\.go
-      linters:
-        - funlen
-        - dupl
-        - lll
-        - gochecknoinits
-        - goconst
-        - gocyclo
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - gocritic
+    - misspell
+    - unconvert
+    - errorlint
+    - bodyclose
+  settings:
+    misspell:
+      locale: US
+    gocritic:
+      disabled-checks:
+        - hugeParam
+        - wrapperFunc
+        - ifElseChain
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gocritic
+    paths:
+      - examples/codegen/db
 
-service:
-  golangci-lint-version: 1.25.x # use the fixed version to not introduce new linters unexpectedly
-  prepare:
-    - echo "here I can run custom commands, but no preparation needed for this repo"
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax

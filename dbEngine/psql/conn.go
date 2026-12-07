@@ -590,7 +590,14 @@ func (c *Conn) SelectOneAndScan(ctx context.Context, rowValues any, sql string, 
 	})
 }
 
+// CopyCSV is CopyFromCSV for a fasthttp request handler.
 func (c *Conn) CopyCSV(ctx *fasthttp.RequestCtx, csv *csv.CsvReader) (string, error) {
+	return c.CopyFromCSV(ctx, csv)
+}
+
+// CopyFromCSV streams csv into its table with COPY ... FROM STDIN and returns the command tag.
+// Rows that fail to convert are skipped (ON_ERROR 'ignore'), so PostgreSQL 17 or newer is required.
+func (c *Conn) CopyFromCSV(ctx context.Context, csv *csv.CsvReader) (string, error) {
 	conn, err := c.Acquire(ctx)
 	if err != nil {
 		return "", err

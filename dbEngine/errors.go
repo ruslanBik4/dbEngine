@@ -19,6 +19,13 @@ import (
 // ErrDBNotFound error about wrong DB
 var ErrDBNotFound = errors.New("DB not found")
 
+// ErrMigrationsNotSupported is returned by NewDB when CfgDB.PathCfg is set for a
+// connection that cannot apply DDL files (only PostgreSQL can).
+var ErrMigrationsNotSupported = errors.New("migrations from DDL files (CfgDB.PathCfg) are supported only for PostgreSQL")
+
+// ErrArrayToScalar is reported when ddl changes array column to scalar type which can't hold all elements
+var ErrArrayToScalar = errors.New("array->scalar type conversion is declined (data may be lost), change column manually")
+
 // ErrNotFoundTable if not found table by name {Table}
 type ErrNotFoundTable struct {
 	Table string

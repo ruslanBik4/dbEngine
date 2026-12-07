@@ -154,12 +154,23 @@ func (p *ParserCfgDDL) checkColumn(col Column, colDefine string, flags []FlagCol
 	}
 
 	typeDef := getNewTypeDef(col, colDefine)
-	p.chkAlterBuilder()
 
 	colName := col.Name()
 	if strings.IndexRune(colName, ' ') > 0 && !(strings.HasPrefix(colName, `"`) && strings.HasSuffix(colName, `"`)) {
 		colName = `"` + colName + `"`
 	}
+
+	usingArray := ""
+	if slices.Contains(flags, ChgToArray) {
+		var ok bool
+		usingArray, ok = usingArrayConversion(col, colName, typeDef)
+		if !ok {
+			logs.ErrorLog(ErrArrayToScalar, "table %s column %s: %s -> %s", p.Name(), colName, col.Type(), typeDef)
+			return
+		}
+	}
+
+	p.chkAlterBuilder()
 
 	comma := ' '
 	for _, token := range flags {
@@ -182,14 +193,16 @@ func (p *ParserCfgDDL) checkColumn(col Column, colDefine string, flags []FlagCol
 			} else {
 				_, _ = fmt.Fprintf(p.updDLL, " ALTER COLUMN %s DROP default, ALTER COLUMN %[1]s TYPE %s using %[1]s::%s", colName, typeDef)
 			}
+			p.restoreDefault(colName, defaults, flags)
 
 		// change type to Array
 		case ChgToArray:
-			_, _ = fmt.Fprintf(p.updDLL, " ALTER COLUMN %s DROP default, ALTER COLUMN %[1]s TYPE %s USING array[%[1]s::%[3]s]::%[2]s",
+			_, _ = fmt.Fprintf(p.updDLL, " ALTER COLUMN %s DROP default, ALTER COLUMN %[1]s TYPE %s USING %s",
 				colName,
 				typeDef,
-				strings.TrimSuffix(typeDef, "[]"),
+				usingArray,
 			)
+			p.restoreDefault(colName, defaults, flags)
 
 		// set not nullable
 		case MustNotNull:
@@ -406,9 +419,36 @@ func (p *ParserCfgDDL) alterTable(ddl string) bool {
 	return true
 }
 
+// restoreDefault sets the default back after a type change dropped it,
+// unless the default is changed anyway by the ChgDefault flag.
+func (p *ParserCfgDDL) restoreDefault(colName, defaults string, flags []FlagColumn) {
+	if defaults > "" && !slices.Contains(flags, ChgDefault) {
+		_, _ = fmt.Fprintf(p.updDLL, ","+tplAlterSetDefault, colName, defaults)
+	}
+}
+
 func isDigTYpe(def string) bool {
 	return strings.HasPrefix(strings.ToLower(def), "double") ||
 		strings.HasPrefix(strings.ToLower(def), "float") ||
 		strings.HasPrefix(strings.ToLower(def), "int") ||
 		strings.HasPrefix(strings.ToLower(def), "numeric")
+}
+
+// usingArrayConversion returns USING-expression for changing column between array & scalar types.
+// Array -> scalar is allowed only for json/jsonb (whole array is kept as JSON array),
+// all other conversions may lose data, so they return ok=false.
+func usingArrayConversion(col Column, colName, typeDef string) (using string, ok bool) {
+	if c, isArr := col.(interface{ IsArray() bool }); isArr && c.IsArray() && !strings.HasSuffix(typeDef, "[]") {
+		switch strings.ToLower(typeDef) {
+		case "jsonb":
+			return fmt.Sprintf("to_jsonb(%s)", colName), true
+		case "json":
+			return fmt.Sprintf("to_json(%s)", colName), true
+		default:
+			return "", false
+		}
+	}
+
+	// scalar -> array
+	return fmt.Sprintf("array[%[1]s::%[2]s]::%[3]s", colName, strings.TrimSuffix(typeDef, "[]"), typeDef), true
 }

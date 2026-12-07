@@ -8,7 +8,7 @@
 table structures generator
 {% func (t *Table) Table(title string) %}
 {%= Header(t.imports, title) %}
-/* %s implement operations for {%s t.typ %}
+/* {%s t.name %} implement operations for {%s t.typ %} '{%s t.dbName %}'
  DB comment: '{%s t.comment %}' */
 type {%s t.name %} struct {
 	*psql.Table
@@ -191,12 +191,12 @@ func (t *{%s t.name %}) InsertPoolAndReset(ctx context.Context) []*{%s t.name %}
 }
 // {%s t.name %}Fields data object for '{%s t.name %}' columns
 type {%s t.name %}Fields struct {
-	// columns of table %s
+	// columns of table '{%s t.dbName %}'
 	{%- for _, name := range t.columns -%}
 	{%s= fmt.Sprintf(colFormat, strcase.ToCamel(name), t.properties[name], strings.ToLower(name)) %}
     {%- endfor -%}
 }
-// New%sFields create new instance & fill struct fill for avoid panic
+// New{%s t.name %}Fields create new instance & fill struct fill for avoid panic
 func New{%s t.name %}Fields() *{%s t.name %}Fields{
 	return &{%s t.name %}Fields{
 		// init properties {%s t.typ %} initValues

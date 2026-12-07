@@ -245,7 +245,7 @@ func TestTable_InitConn(t1 *testing.T) {
 		ctx      context.Context
 		filePath string
 	}
-	const fileName = "../../../gozaurus/examples/e-commerce/products.csv"
+	const fileName = "testdata/products.csv"
 
 	tests := []struct {
 		name    string

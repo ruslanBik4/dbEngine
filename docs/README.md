@@ -1,0 +1,21 @@
+# dbEngine documentation
+
+dbEngine is a schema-aware database toolkit for Go: a checked SQL builder and a
+typed code generator for PostgreSQL, MySQL/MariaDB, SQLite and Oracle, and
+declarative migrations from DDL files for PostgreSQL.
+
+| Guide                                 |                                                                                            |
+|---------------------------------------|--------------------------------------------------------------------------------------------|
+| [Getting started](getting-started.md) | install, describe a table, open the database, first queries                                |
+| [Databases](databases.md)             | PostgreSQL, MySQL/MariaDB, SQLite, Oracle: URLs, dialects, Go types, limits                |
+| [Migrations](migrations.md)           | the `cfg/DB` folder and exactly what is changed automatically                              |
+| [Query builder](query-builder.md)     | options, `Where` operators, argument types, raw SQL, errors                                |
+| [Code generation](code-generation.md) | `cmd/generate_db` and the generated API                                                    |
+| [Other languages](other-languages.md) | generated C# (Dapper), Rust (sqlx), Kotlin (Exposed) and C++ (SOCI) code                   |
+| [Paid codegen API](x402-service.md)   | `cmd/x402-server`: the generators as an x402 pay-per-call HTTP service, deploy and listing |
+| [Configuration](configuration.md)     | `CfgDB`, connection options, environment variables                                         |
+| [Importing data](importing-data.md)   | CSV `COPY`, bulk copy, Excel workbooks                                                     |
+| [Troubleshooting](troubleshooting.md) | common errors and log messages                                                             |
+
+Runnable programs are in [examples](../examples), and the API reference is on
+[pkg.go.dev](https://pkg.go.dev/github.com/ruslanBik4/dbEngine/dbEngine).

@@ -8,10 +8,23 @@
 # Test binary, built with `go test -c`
 *.test
 
-# Output of the go coverage tool, specifically when used with LiteIDE
+# Coverage
 *.out
+coverage.*
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
+# Local test folders
 test/
-.DS_STORE
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# scripts/publish-wiki.sh working copy
+.wiki-build/
+
+# example databases
+*.db
+
+# cmd/x402-server binary
+cmd/x402-server/x402-server

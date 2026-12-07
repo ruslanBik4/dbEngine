@@ -9,6 +9,7 @@ import (
 	"go/types"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +51,18 @@ func (b SQLBuilder) InsertSql() (string, error) {
 		return "", NewErrWrongArgsLen(b.Table.Name(), b.columns, b.Args)
 	}
 
+	if b.onConflict != "" && b.Dialect() != PostgreSQL {
+		if b.onConflict != "DO NOTHING" {
+			return "", errors.Errorf("%s: only InsertOnConflictDoNothing is supported for Insert, use Upsert", b.Dialect().Name())
+		}
+		if err := b.fillConflictTarget(); err != nil {
+			return "", err
+		}
+		b.Select() // fill columns
+
+		return b.Dialect().Upsert(b.Table.Name(), b.columns, b.filter, nil), nil
+	}
+
 	return b.insertSql(), nil
 }
 
@@ -85,28 +98,28 @@ func (b SQLBuilder) UpsertSql() (string, error) {
 	}
 
 	if len(b.filter) == 0 {
-		b.filter = make([]string, 0)
+		if err := b.fillConflictTarget(); err != nil {
+			return "", err
+		}
+	}
 
-		for _, name := range b.columns {
-			if col := b.Table.FindColumn(name); col == (Column)(nil) {
-				return "", NewErrNotFoundColumn(b.Table.Name(), name)
-			} else if col.Primary() {
-				b.filter = append(b.filter, name)
-			}
+	if d := b.Dialect(); d != PostgreSQL {
+		if b.onConflict != "" && b.onConflict != "DO NOTHING" {
+			b.filter = strings.Split(b.onConflict, ",")
 		}
 		if len(b.filter) == 0 {
-			for _, ind := range b.Table.Indexes() {
-				// we get first unique index for onConflict
-				if ind.Unique {
-					if strings.TrimSpace(ind.Expr) > "" {
-						b.filter = append(b.filter, ind.Expr)
-					} else {
-						b.filter = append(b.filter, strings.Join(ind.Columns, ","))
-					}
-					break
-				}
-			}
+			return b.insertSql(), nil
 		}
+		b.Select() // fill columns
+		update, err := b.upsertColumns()
+		if err != nil {
+			return "", err
+		}
+		if b.onConflict == "DO NOTHING" {
+			update = nil
+		}
+
+		return d.Upsert(b.Table.Name(), b.columns, b.filter, update), nil
 	}
 
 	if b.onConflict == "" {
@@ -183,13 +196,7 @@ func (b *SQLBuilder) SelectSql() (string, error) {
 		}), ",")
 	}
 
-	if b.Offset > 0 {
-		sql += fmt.Sprintf(" offset %d ", b.Offset)
-	}
-
-	if b.Limit > 0 {
-		sql += fmt.Sprintf(" fetch first %d rows only ", b.Limit)
-	}
+	sql += b.Dialect().Paging(b.Offset, b.Limit)
 
 	return sql, nil
 }
@@ -290,7 +297,7 @@ func (b *SQLBuilder) Select() string {
 
 func (b *SQLBuilder) convertColumnName(name string) string {
 	if strings.IndexRune(name, ' ') > 0 && !b.isComplexWhereTerm(name) {
-		name = `"` + name + `"`
+		name = b.Dialect().QuoteIdent(name)
 	}
 	return name
 }
@@ -342,21 +349,83 @@ func (b *SQLBuilder) SetUpsert() (string, error) {
 		}
 	}
 
-loopColumns:
-	for _, name := range b.columns {
-		if c := b.onConflict; c == name || b.chkFilter(c, name) {
-			continue loopColumns
-		}
-		for _, f := range b.filter {
-			if f == name || b.chkFilter(f, name) {
-				continue loopColumns
-			}
-		}
+	update, err := b.upsertColumns()
+	if err != nil {
+		return "", err
+	}
+	for _, name := range update {
 		s += fmt.Sprintf(comma+"%s=EXCLUDED.%[1]s", name)
 		comma = ", "
 	}
 
 	return s, nil
+}
+
+// upsertColumns returns the columns an upsert updates: all except the conflict target.
+func (b *SQLBuilder) upsertColumns() ([]string, error) {
+	update := make([]string, 0, len(b.columns))
+	for _, name := range b.columns {
+		if !b.isConflictColumn(name) {
+			update = append(update, name)
+		}
+	}
+
+	return update, nil
+}
+
+// isConflictColumn reports whether column name belongs to the conflict target
+// (onConflict or a filter column), which an upsert doesn't update.
+func (b *SQLBuilder) isConflictColumn(name string) bool {
+	matches := func(key string) bool { return key == name || b.chkFilter(key, name) }
+
+	return matches(b.onConflict) || slices.ContainsFunc(b.filter, matches)
+}
+
+// fillConflictTarget sets filter to the primary key columns among the inserted
+// columns or, when there are none, to the first unique index.
+func (b *SQLBuilder) fillConflictTarget() error {
+	b.filter = make([]string, 0)
+
+	for _, name := range b.columns {
+		if col := b.Table.FindColumn(name); col == (Column)(nil) {
+			return NewErrNotFoundColumn(b.Table.Name(), name)
+		} else if col.Primary() {
+			b.filter = append(b.filter, name)
+		}
+	}
+	if len(b.filter) == 0 {
+		// a unique index made of inserted columns can detect the conflict
+		for _, ind := range b.Table.Indexes() {
+			if ind.Unique && strings.TrimSpace(ind.Expr) == "" && len(ind.Columns) > 0 &&
+				!slices.ContainsFunc(ind.Columns, func(name string) bool { return !slices.Contains(b.columns, name) }) {
+				b.filter = append(b.filter, strings.Join(ind.Columns, ","))
+				return nil
+			}
+		}
+
+		for _, ind := range b.Table.Indexes() {
+			// we get first unique index for onConflict
+			if ind.Unique {
+				if strings.TrimSpace(ind.Expr) > "" {
+					b.filter = append(b.filter, ind.Expr)
+				} else {
+					b.filter = append(b.filter, strings.Join(ind.Columns, ","))
+				}
+				break
+			}
+		}
+	}
+
+	return nil
+}
+
+// Dialect of the builder's table (PostgreSQL by default).
+func (b *SQLBuilder) Dialect() Dialect {
+	if b.Table == nil {
+		return PostgreSQL
+	}
+
+	return DialectOf(b.Table)
 }
 
 func (b *SQLBuilder) chkFilter(filter, name string) bool {
@@ -415,16 +484,23 @@ func (b *SQLBuilder) writeCondition(name string, hasTpl bool) string {
 		}
 
 		name = b.convertColumnName(name)
+		d, param := b.Dialect(), "$"+strconv.Itoa(b.posFilter)
 		switch pre {
 		case '$':
-			return fmt.Sprintf("%s ~ concat('.*', $%d, '$')", name, b.posFilter)
+			return d.Regex(name, d.Concat("'.*'", param, "'$'"), false)
 		case '^':
-			return fmt.Sprintf("%s ~ concat('^.*', $%d)", name, b.posFilter)
+			return d.Regex(name, d.Concat("'^.*'", param), false)
 		case '*':
-			return fmt.Sprintf("%s ~* concat('^.*', $%d)", name, b.posFilter)
+			return d.Regex(name, d.Concat("'^.*'", param), true)
 		case '!':
 			return fmt.Sprintf("%s !~ concat('^.*', $%d)", name, b.posFilter)
 		default:
+			switch preStr {
+			case "~":
+				return d.Regex(name, param, false)
+			case "~*":
+				return d.Regex(name, param, true)
+			}
 			return fmt.Sprintf("%s %s $%d", name, preStr, b.posFilter)
 		}
 
@@ -705,6 +781,11 @@ func Where(columns ...string) BuildSqlOptions {
 							name = name[1:]
 						}
 
+						// standalone operator of a complex condition: '>=', '<>', '<=' ...
+						if name == "" {
+							continue
+						}
+
 					case strings.HasPrefix(name, "%") || strings.HasPrefix(name, "'") ||
 						regPSQLDigits.MatchString(name):
 						continue
@@ -715,6 +796,11 @@ func Where(columns ...string) BuildSqlOptions {
 					case strings.HasSuffix(name, ")"):
 						name = strings.Trim(name, ")")
 
+					}
+
+					// a number written next to brackets: '10)', '(1'
+					if regPSQLDigits.MatchString(name) {
+						continue
 					}
 
 					if tt := strings.Split(name, "="); len(tt) == 2 {

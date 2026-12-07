@@ -31,7 +31,7 @@ type CsvReader struct {
 }
 
 func NewCsvRows(f io.Reader, table dbEngine.Table) (c *CsvReader, err error) {
-	c = &CsvReader{Reader: bufio.NewReader(f), Table: table}
+	c = &CsvReader{Reader: bufio.NewReader(f), Table: table, Comma: ','}
 	c.line, c.IsPrefix, err = c.ReadLine()
 	if err != nil {
 		logs.ErrorLog(err)

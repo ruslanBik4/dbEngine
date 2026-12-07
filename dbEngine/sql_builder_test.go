@@ -911,15 +911,8 @@ func TestSQLBuilder_UpsertSql(t *testing.T) {
 		onConflict string
 	}
 	simpleTable := TableString{
-		name: "simpleTable",
-		columns: append(
-			SimpleColumns("last_login", "name", "id_roles", "blob"),
-			//&StringColumn{
-			//	comment: " ",
-			//	name:    " ",
-			//	primary: true,
-			//}
-		),
+		name:    "simpleTable",
+		columns: SimpleColumns("last_login", "name", "id_roles", "blob"),
 		//indexes: Indexes{
 		//	{
 		//		Name:    "photos_test",

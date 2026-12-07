@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as documented
+labels: [ bug ]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: ddl
+    attributes:
+      label: DDL file or code
+      description: The smallest DDL file or Go snippet that shows the problem.
+      render: sql
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: The [DB_CONFIG] / [ERROR_DB_CONFIG] / [[PGX_ERROR]] lines. PGX_LOG=info adds the SQL that was sent.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: dbEngine v1.2.20, PostgreSQL 17.2, Go 1.27
+    validations:
+      required: true

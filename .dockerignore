@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+.wiki-build
+docs
+examples/languages/**/bin
+examples/languages/**/obj
+examples/languages/**/target
+examples/languages/**/build
+examples/languages/**/.gradle
+examples/languages/**/.kotlin
+**/*.db
+**/*.test

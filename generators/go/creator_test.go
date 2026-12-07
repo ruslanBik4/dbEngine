@@ -27,7 +27,7 @@ func TestCreator_MakeStruct(t *testing.T) {
 	}
 
 	t.Log(os.Getwd())
-	const fileName = "../../../gozaurus/examples/e-commerce/products.csv"
+	const fileName = "testdata/products.csv"
 	t.Log(filepath.Abs(fileName))
 	table, err := csv.NewTable(fileName)
 	if !assert.Nil(t, err) {

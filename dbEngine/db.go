@@ -60,12 +60,17 @@ type DB struct {
 // NewDB create new DB instance & performs something migrations
 func NewDB(ctx context.Context, conn Connection) (*DB, error) {
 	db := &DB{
+		Cfg:            map[string]any{},
 		Conn:           conn,
 		ctx:            ctx,
 		relationTables: map[string][]string{},
 	}
 
 	if cfg, ok := ctx.Value(DB_SETTING).(CfgDB); ok {
+		if m, ok := conn.(interface{ SupportsMigrations() bool }); ok && cfg.PathCfg != nil && !m.SupportsMigrations() {
+			return nil, ErrMigrationsNotSupported
+		}
+
 		err := conn.InitConn(ctx, cfg.Url)
 		if err != nil {
 			return nil, err
@@ -401,10 +406,16 @@ func (db *DB) alterEnumType(t *Types, fileName, typeName string, enumerates []st
 							return err
 						}
 						logInfo(preDB_CONFIG, fileName, ddlAddAttr, 1)
-					} else if ord-offset < len(t.Enumerates) {
-						logs.StatusLog(ddlType+fmt.Sprintf(addEnumAfter, name, t.Enumerates[ord-offset-1]), ord-offset, len(t.Enumerates))
 					} else {
-						logs.StatusLog(ddlType+fmt.Sprintf(addEnumAfter, name, t.Enumerates[len(t.Enumerates)-1]), ord+offset, len(t.Enumerates))
+						after := t.Enumerates[len(t.Enumerates)-1]
+						if ord-offset < len(t.Enumerates) {
+							after = t.Enumerates[ord-offset-1]
+						}
+						ddlAddAttr := ddlType + fmt.Sprintf(addEnumAfter, name, after)
+						if err := db.Conn.ExecDDL(db.ctx, ddlAddAttr); err != nil {
+							return err
+						}
+						logInfo(preDB_CONFIG, fileName, ddlAddAttr, 1)
 					}
 					offset++
 				}

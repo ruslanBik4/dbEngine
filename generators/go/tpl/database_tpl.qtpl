@@ -116,12 +116,6 @@ var (
 // decode values of these OIDs - and arrays of them, as used by WrapArray[*T]
 // below - using the Go types generated above. It runs once per connection via
 // psql.AfterConnect, before the connection is handed back for use.
-//
-// ASSUMPTION - please verify: this assumes psql.AfterConnect accepts a hook of
-// exactly this signature (func(context.Context, *pgx.Conn) error), the same
-// convention pgx/pgxpool use for their own AfterConnect. If your psql.Conn
-// wraps connection setup differently, this function's signature (and
-// NewDatabase's use of psql.AfterConnect above) will need adjusting to match.
 func registerDataTypes(ctx context.Context, conn *pgx.Conn) error {
 	{% if hasCitext %}
 	// afterConnect is this generator's pre-existing, hand-written connection

@@ -35,11 +35,19 @@ func (t *Table) StreamTable(qw422016 *qt422016.Writer, title string) {
 	StreamHeader(qw422016, t.imports, title)
 //line table.qtpl:10
 	qw422016.N().S(`
-/* %s implement operations for `)
+/* `)
+//line table.qtpl:11
+	qw422016.E().S(t.name)
+//line table.qtpl:11
+	qw422016.N().S(` implement operations for `)
 //line table.qtpl:11
 	qw422016.E().S(t.typ)
 //line table.qtpl:11
-	qw422016.N().S(`
+	qw422016.N().S(` '`)
+//line table.qtpl:11
+	qw422016.E().S(t.dbName)
+//line table.qtpl:11
+	qw422016.N().S(`'
  DB comment: '`)
 //line table.qtpl:12
 	qw422016.E().S(t.comment)
@@ -342,7 +350,11 @@ type `)
 	qw422016.E().S(t.name)
 //line table.qtpl:193
 	qw422016.N().S(`Fields struct {
-	// columns of table %s
+	// columns of table '`)
+//line table.qtpl:194
+	qw422016.E().S(t.dbName)
+//line table.qtpl:194
+	qw422016.N().S(`'
 `)
 //line table.qtpl:195
 	for _, name := range t.columns {
@@ -357,7 +369,11 @@ type `)
 	}
 //line table.qtpl:197
 	qw422016.N().S(`}
-// New%sFields create new instance & fill struct fill for avoid panic
+// New`)
+//line table.qtpl:199
+	qw422016.E().S(t.name)
+//line table.qtpl:199
+	qw422016.N().S(`Fields create new instance & fill struct fill for avoid panic
 func New`)
 //line table.qtpl:200
 	qw422016.E().S(t.name)

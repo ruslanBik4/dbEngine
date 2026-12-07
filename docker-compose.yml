@@ -1,0 +1,66 @@
+# Local databases for the examples and integration tests.
+#
+#   docker compose up -d                  # PostgreSQL only
+#   docker compose --profile all up -d    # PostgreSQL, MySQL, MariaDB and Oracle
+#
+#   export DATABASE_URL="postgres://postgres:postgres@localhost:5432/dbengine?sslmode=disable"
+#   export MYSQL_URL="mysql://root:root@localhost:3306/dbengine"
+#   export MARIADB_URL="mysql://root:root@localhost:3307/dbengine"
+#   export ORACLE_URL="oracle://dbengine:dbengine@localhost:1521/FREEPDB1"
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dbengine
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d dbengine" ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  mysql:
+    image: mysql:8.4
+    profiles: [ mysql, all ]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: dbengine
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot" ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  mariadb:
+    image: mariadb:11
+    profiles: [ mariadb, all ]
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: dbengine
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: [ "CMD", "healthcheck.sh", "--connect", "--innodb_initialized" ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    profiles: [ oracle, all ]
+    environment:
+      ORACLE_PASSWORD: oracle
+      APP_USER: dbengine
+      APP_USER_PASSWORD: dbengine
+    ports:
+      - "1521:1521"
+    healthcheck:
+      test: [ "CMD", "healthcheck.sh" ]
+      interval: 10s
+      timeout: 5s
+      retries: 30

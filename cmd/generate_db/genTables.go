@@ -2,81 +2,176 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package generate_db
+// Command generate_db reads a PostgreSQL schema and generates a typed Go package
+// (one file per table plus database.go) with the generators/go package.
+//
+// Usage:
+//
+//	go run github.com/ruslanBik4/dbEngine/cmd/generate_db \
+//		-db_url "postgres://user:pass@localhost:5432/app?sslmode=disable" \
+//		-src_path cfg -dst_path ./db
+//
+// -driver selects the database: postgres (default), mysql (also MariaDB),
+// sqlite or oracle. Each one gets its own flavor of generated code.
+//
+// For PostgreSQL, when -src_path contains a DB folder (cfg/DB/table,
+// cfg/DB/view, ...) its DDL files are applied to the database first, exactly
+// as dbEngine.NewDB does. Use -read_only to print the schema without migrating
+// or generating anything.
+package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
+	"os"
 	"path"
 	"strings"
 
-	"github.com/pkg/errors"
+	pkgerrors "github.com/pkg/errors"
 
 	"github.com/ruslanBik4/gotools/typesExt"
 	"github.com/ruslanBik4/logs"
 
 	"github.com/ruslanBik4/dbEngine/dbEngine"
+	"github.com/ruslanBik4/dbEngine/dbEngine/mysql"
+	"github.com/ruslanBik4/dbEngine/dbEngine/oracle"
 	"github.com/ruslanBik4/dbEngine/dbEngine/psql"
+	"github.com/ruslanBik4/dbEngine/dbEngine/sqlite"
 	_go "github.com/ruslanBik4/dbEngine/generators/go"
 )
 
 var (
-	fDstPath  = flag.String("dst_path", "./db", "path for generated files")
-	fCfgPath  = flag.String("src_path", "cfg", "path to cfg DB files")
-	fOnlyShow = flag.Bool("read_only", false, "only show DB schema")
+	fDriver   = flag.String("driver", "postgres", "database: postgres, mysql, sqlite or oracle")
+	fDbURL    = flag.String("db_url", os.Getenv("DATABASE_URL"), "connection URL (default $DATABASE_URL; for postgres empty means PG* environment variables)")
+	fDstPath  = flag.String("dst_path", "./db", "directory for generated files (overrides 'dst' from creator.yaml)")
+	fCfgPath  = flag.String("src_path", "cfg", "directory with creator.yaml and the DB folder of DDL files")
+	fOnlyShow = flag.Bool("read_only", false, "only print DB schema: no migrations, no code generation")
+	fLang     = flag.String("lang", "go", "language of the generated code: go, csharp, rust, kotlin or cpp")
+	fPackage  = flag.String("package", "", "namespace/package of the generated code (csharp, kotlin, cpp); default: last folder of -dst_path")
 )
 
 func main() {
+	flag.Parse()
 
-	cfg, err := _go.LoadCfg(path.Join(*fCfgPath, "creator.yaml"))
-	if err != nil {
+	if err := run(); err != nil {
 		logs.ErrorLog(err)
-		return
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	cfg, err := loadCreatorCfg(path.Join(*fCfgPath, "creator.yaml"))
+	if err != nil {
+		return err
 	}
 
-	conn := psql.NewConn(nil, nil, nil)
 	cfgDB := dbEngine.CfgDB{
-		Url:       "",
+		Url:       *fDbURL,
 		GetSchema: &struct{}{},
-		PathCfg:   new(path.Join(path.Join(*fCfgPath, "DB"), "DB")),
 		Excluded:  cfg.Excluded,
 		Included:  cfg.Included,
 	}
+	conn, err := newConn(*fDriver)
+	if err != nil {
+		return err
+	}
+
+	if migrations := path.Join(*fCfgPath, "DB"); !*fOnlyShow && isDir(migrations) {
+		if *fDriver == "postgres" {
+			cfgDB.PathCfg = &migrations
+		} else {
+			logs.StatusLog("%s: DDL migrations are PostgreSQL only, folder %s is not applied", *fDriver, migrations)
+		}
+	}
+
 	ctx := context.WithValue(context.Background(), dbEngine.DB_SETTING, cfgDB)
 	db, err := dbEngine.NewDB(ctx, conn)
 	if err != nil {
-		logs.ErrorLog(err, "dbEngine.NewDB")
-		return
+		return pkgerrors.Wrap(err, "dbEngine.NewDB")
 	}
 
 	if *fOnlyShow {
 		printTables(db)
 		printRoutines(db)
-		return
+		return nil
 	}
 
-	cfg.Dst = path.Join(*fDstPath, "db")
+	if cfg.Dst == "" || isFlagSet("dst_path") {
+		cfg.Dst = *fDstPath
+	}
+
+	if *fLang != "go" {
+		return generateOther(db, cfg.Dst)
+	}
 
 	creator, err := _go.NewCreator(db, cfg)
 	if err != nil {
-		logs.ErrorLog(errors.Wrap(err, "NewCreator"))
-		return
+		return pkgerrors.Wrap(err, "NewCreator")
 	}
 
-	err = creator.MakeInterfaceDB()
-	if err != nil {
-		logs.ErrorLog(errors.Wrap(err, "make DB interface"))
-		return
+	if err := creator.MakeInterfaceDB(); err != nil {
+		return pkgerrors.Wrap(err, "make DB interface")
 	}
 
 	for name, table := range db.Tables {
-		err = creator.MakeStruct(table)
-		if err != nil {
-			logs.ErrorLog(errors.Wrap(err, "makeStruct - "+name))
+		if err := creator.MakeStruct(table); err != nil {
+			logs.ErrorLog(pkgerrors.Wrap(err, "makeStruct - "+name))
 		}
 	}
 
+	logs.StatusLog("generated %d tables into %s", len(db.Tables), cfg.Dst)
+
+	return nil
+}
+
+func newConn(driver string) (dbEngine.Connection, error) {
+	switch driver {
+	case "postgres", "postgresql":
+		return psql.NewConn(nil, nil, nil), nil
+	case "mysql", "mariadb":
+		return mysql.NewConn(), nil
+	case "sqlite", "sqlite3":
+		return sqlite.NewConn(), nil
+	case "oracle":
+		return oracle.NewConn(), nil
+	default:
+		return nil, fmt.Errorf("unknown -driver %q: use postgres, mysql, sqlite or oracle", driver)
+	}
+}
+
+// loadCreatorCfg reads creator.yaml; a missing file means default settings.
+func loadCreatorCfg(name string) (*_go.CfgCreator, error) {
+	if _, err := os.Stat(name); errors.Is(err, fs.ErrNotExist) {
+		return &_go.CfgCreator{}, nil
+	}
+
+	cfg, err := _go.LoadCfg(name)
+	if err != nil {
+		return nil, pkgerrors.Wrap(err, "load "+name)
+	}
+	if cfg == nil { // empty yaml file
+		cfg = &_go.CfgCreator{}
+	}
+
+	return cfg, nil
+}
+
+func isDir(name string) bool {
+	info, err := os.Stat(name)
+	return err == nil && info.IsDir()
+}
+
+func isFlagSet(name string) (found bool) {
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			found = true
+		}
+	})
+
+	return
 }
 
 func printTables(db *dbEngine.DB) {
@@ -95,14 +190,14 @@ func printRoutines(db *dbEngine.DB) {
 		var params strings.Builder
 		params.WriteString("params: ")
 		for _, param := range r.Params() {
-			params.WriteString(fmt.Sprintf("%s %s %s\n", param.Name(), param.Type(), typesExt.StringTypeKinds(param.BasicType())))
+			_, _ = fmt.Fprintf(&params, "%s %s %s\n", param.Name(), param.Type(), typesExt.StringTypeKinds(param.BasicType()))
 		}
 		logs.StatusLog(key, r.Name(), params.String())
 		if rr := r.Overlay(); rr != nil {
 			var params strings.Builder
 			params.WriteString("columns:")
 			for _, param := range rr.Params() {
-				params.WriteString(fmt.Sprintf("%s %s %s\n", param.Name(), param.Type(), typesExt.StringTypeKinds(param.BasicType())))
+				_, _ = fmt.Fprintf(&params, "%s %s %s\n", param.Name(), param.Type(), typesExt.StringTypeKinds(param.BasicType()))
 			}
 			logs.StatusLog("Overlay", key, rr.Name(), params.String())
 		}

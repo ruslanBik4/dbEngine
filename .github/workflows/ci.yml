@@ -1,0 +1,225 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (PostgreSQL ${{ matrix.postgres }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [ "16", "17", "18" ]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dbengine
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dbengine"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/dbengine?sslmode=disable
+      EXCEL_TEST_PG_URL: postgres://postgres:postgres@localhost:5432/dbengine?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "not gofmt-ed:"; echo "$out"; exit 1; fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: tests (unit + integration)
+        run: go test -race -count=1 -coverprofile=coverage.out ./...
+
+      - name: examples
+        run: |
+          (cd examples/quickstart && go run .)
+          (cd examples/migrations && go run .)
+          (cd examples/migrations && go run . -keep -versions v2)
+          (cd examples/codegen-sqlite && go run .)
+          go run ./examples/multidb -driver sqlite -url file:multidb.db
+
+      - name: generated code is up to date
+        if: matrix.postgres == '17'
+        run: |
+          go generate ./generators/...
+          (cd examples/codegen && go run ../../cmd/generate_db -src_path cfg -dst_path ./db && go run .)
+          (cd examples/codegen-sqlite && rm -f shop.db && go generate && go run .)
+          git diff --exit-code -- generators examples/codegen/db examples/codegen-sqlite/db
+
+  other-databases:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: MySQL 8.4
+            image: mysql:8.4
+            port: 3306
+            url: mysql://root:root@localhost:3306/dbengine
+            package: ./dbEngine/mysql/...
+            driver: mysql
+          - name: MariaDB 11
+            image: mariadb:11
+            port: 3306
+            url: mysql://root:root@localhost:3306/dbengine
+            package: ./dbEngine/mysql/...
+            driver: mysql
+          - name: Oracle 23ai Free
+            image: gvenzl/oracle-free:23-slim-faststart
+            port: 1521
+            url: oracle://dbengine:dbengine@localhost:1521/FREEPDB1
+            package: ./dbEngine/oracle/...
+            driver: oracle
+    services:
+      db:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: dbengine
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: dbengine
+          ORACLE_PASSWORD: oracle
+          APP_USER: dbengine
+          APP_USER_PASSWORD: dbengine
+        ports:
+          - 3306:3306
+          - 1521:1521
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: wait for the database
+        run: |
+          go build -o /tmp/multidb ./examples/multidb
+          for i in $(seq 1 90); do
+            if /tmp/multidb -driver ${{ matrix.driver }} -url "${{ matrix.url }}" >/dev/null 2>&1; then
+              echo "ready after $((i*5))s"; exit 0
+            fi
+            sleep 5
+          done
+          echo "database did not start"; exit 1
+
+      - name: tests
+        env:
+          MYSQL_URL: ${{ matrix.url }}
+          ORACLE_URL: ${{ matrix.url }}
+        run: go test -count=1 -v ${{ matrix.package }}
+
+      - name: example
+        run: go run ./examples/multidb -driver ${{ matrix.driver }} -url "${{ matrix.url }}"
+
+  languages:
+    name: generated C#, Rust, Kotlin, C++
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.14.3
+
+      - name: SOCI
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libsoci-dev libboost-dev
+
+      - name: generate and check that the committed code is up to date
+        working-directory: examples/languages
+        run: |
+          ./generate.sh
+          git diff --exit-code -- .
+
+      - name: C#
+        working-directory: examples/languages/csharp
+        run: dotnet run
+
+      - name: Rust
+        working-directory: examples/languages/rust
+        run: cargo run
+
+      - name: Kotlin
+        working-directory: examples/languages/kotlin
+        run: gradle --no-daemon run --args="$PWD/../shop.db"
+
+      - name: C++
+        working-directory: examples/languages/cpp
+        run: cmake -S . -B build && cmake --build build && ./build/shop ../shop.db
+
+  x402-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cmd/x402-server/go.mod
+          cache-dependency-path: cmd/x402-server/go.sum
+
+      - name: Vet and test
+        working-directory: cmd/x402-server
+        run: |
+          go mod verify
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: Docker image
+        run: docker build -f cmd/x402-server/Dockerfile -t dbengine-codegen .
+
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+          only-new-issues: true

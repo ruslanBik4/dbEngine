@@ -219,17 +219,11 @@ var (
 // decode values of these OIDs - and arrays of them, as used by WrapArray[*T]
 // below - using the Go types generated above. It runs once per connection via
 // psql.AfterConnect, before the connection is handed back for use.
-//
-// ASSUMPTION - please verify: this assumes psql.AfterConnect accepts a hook of
-// exactly this signature (func(context.Context, *pgx.Conn) error), the same
-// convention pgx/pgxpool use for their own AfterConnect. If your psql.Conn
-// wraps connection setup differently, this function's signature (and
-// NewDatabase's use of psql.AfterConnect above) will need adjusting to match.
 func registerDataTypes(ctx context.Context, conn *pgx.Conn) error {
 	`)
-//line database_tpl.qtpl:126
+//line database_tpl.qtpl:120
 		if hasCitext {
-//line database_tpl.qtpl:126
+//line database_tpl.qtpl:120
 			qw422016.N().S(`
 	// afterConnect is this generator's pre-existing, hand-written connection
 	// hook (not generated code - it must still be defined elsewhere in this
@@ -244,9 +238,9 @@ func registerDataTypes(ctx context.Context, conn *pgx.Conn) error {
 	//	return err
 	//}
 	`)
-//line database_tpl.qtpl:139
+//line database_tpl.qtpl:133
 		}
-//line database_tpl.qtpl:139
+//line database_tpl.qtpl:133
 		qw422016.N().S(`
 
 	dataTypesMu.Lock()
@@ -278,9 +272,9 @@ func loadDataTypes(ctx context.Context, conn *pgx.Conn) ([]*pgtype.Type, error) 
 	var loaded []*pgtype.Type
 
 	`)
-//line database_tpl.qtpl:169
+//line database_tpl.qtpl:163
 		if hasCitext {
-//line database_tpl.qtpl:169
+//line database_tpl.qtpl:163
 			qw422016.N().S(`
 	// citext (the citext contrib extension's type) is a genuine scalar base
 	// type, not an array - but conn.LoadType assumes every typtype='b' catalog
@@ -308,15 +302,15 @@ func loadDataTypes(ctx context.Context, conn *pgx.Conn) ([]*pgtype.Type, error) 
 	conn.TypeMap().RegisterType(citextType)
 	loaded = append(loaded, citextType)
 	`)
-//line database_tpl.qtpl:195
+//line database_tpl.qtpl:189
 		}
-//line database_tpl.qtpl:195
+//line database_tpl.qtpl:189
 		qw422016.N().S(`
 
 	`)
-//line database_tpl.qtpl:197
+//line database_tpl.qtpl:191
 		if len(c.types) > 0 || len(listTables) > 0 {
-//line database_tpl.qtpl:197
+//line database_tpl.qtpl:191
 			qw422016.N().S(`
 	// pending is exactly the set PackageBuilder.PendingDataTypeNames computes -
 	// see its comment (PackageBuilder.go) for what's included/excluded and why
@@ -332,18 +326,18 @@ func loadDataTypes(ctx context.Context, conn *pgx.Conn) ([]*pgtype.Type, error) 
 	// further progress.
 	pending := []string{
 `)
-//line database_tpl.qtpl:211
+//line database_tpl.qtpl:205
 			for _, name := range c.PendingDataTypeNames(listTables) {
-//line database_tpl.qtpl:211
+//line database_tpl.qtpl:205
 				qw422016.N().S(`		"`)
-//line database_tpl.qtpl:212
+//line database_tpl.qtpl:206
 				qw422016.E().S(name)
-//line database_tpl.qtpl:212
+//line database_tpl.qtpl:206
 				qw422016.N().S(`",
 `)
-//line database_tpl.qtpl:213
+//line database_tpl.qtpl:207
 			}
-//line database_tpl.qtpl:213
+//line database_tpl.qtpl:207
 			qw422016.N().S(`	}
 
 	// customCodecs overrides pgx's own generic Codec - conn.LoadType always
@@ -370,22 +364,22 @@ func loadDataTypes(ctx context.Context, conn *pgx.Conn) ([]*pgtype.Type, error) 
 	// holds within a single pass.
 	customCodecs := map[string]pgtype.Codec{
 `)
-//line database_tpl.qtpl:239
+//line database_tpl.qtpl:233
 			for _, name := range c.CustomCodecNames(listTables) {
-//line database_tpl.qtpl:239
+//line database_tpl.qtpl:233
 				qw422016.N().S(`		"`)
-//line database_tpl.qtpl:240
+//line database_tpl.qtpl:234
 				qw422016.E().S(name)
-//line database_tpl.qtpl:240
+//line database_tpl.qtpl:234
 				qw422016.N().S(`": &`)
-//line database_tpl.qtpl:240
+//line database_tpl.qtpl:234
 				qw422016.E().S(c.chkDefineType(name))
-//line database_tpl.qtpl:240
+//line database_tpl.qtpl:234
 				qw422016.N().S(`{},
 `)
-//line database_tpl.qtpl:241
+//line database_tpl.qtpl:235
 			}
-//line database_tpl.qtpl:241
+//line database_tpl.qtpl:235
 			qw422016.N().S(`	}
 
 		for len(pending) > 0 {
@@ -417,17 +411,17 @@ func loadDataTypes(ctx context.Context, conn *pgx.Conn) ([]*pgtype.Type, error) 
 		pending = stillPending
 	}
 	`)
-//line database_tpl.qtpl:272
+//line database_tpl.qtpl:266
 		}
-//line database_tpl.qtpl:272
+//line database_tpl.qtpl:266
 		qw422016.N().S(`
 
 	return loaded, nil
 }
 `)
-//line database_tpl.qtpl:276
+//line database_tpl.qtpl:270
 	}
-//line database_tpl.qtpl:276
+//line database_tpl.qtpl:270
 	qw422016.N().S(`
 
 func (DB *Database) Notify(ctx context.Context, ch, mess string) string {
@@ -454,23 +448,23 @@ func (d *Database) PsqlConn() *psql.Conn {
 func (d *Database) SaveDataToTable(ctx context.Context, table string, r io.Reader, columns ...string) (int64, error) {
 	switch table {
 `)
-//line database_tpl.qtpl:301
+//line database_tpl.qtpl:295
 	for _, name := range listTables {
-//line database_tpl.qtpl:301
+//line database_tpl.qtpl:295
 		qw422016.N().S(`	`)
-//line database_tpl.qtpl:302
+//line database_tpl.qtpl:296
 		if c.DB.Tables[name].(*psql.Table).Type == "BASE TABLE" {
-//line database_tpl.qtpl:302
+//line database_tpl.qtpl:296
 			qw422016.N().S(`
 	case "`)
-//line database_tpl.qtpl:303
+//line database_tpl.qtpl:297
 			qw422016.E().S(name)
-//line database_tpl.qtpl:303
+//line database_tpl.qtpl:297
 			qw422016.N().S(`":
 		t, err := d.New`)
-//line database_tpl.qtpl:304
+//line database_tpl.qtpl:298
 			qw422016.E().S(strcase.ToCamel(name))
-//line database_tpl.qtpl:304
+//line database_tpl.qtpl:298
 			qw422016.N().S(`(ctx)
 		if err != nil {
 			return -1, err
@@ -486,63 +480,63 @@ func (d *Database) SaveDataToTable(ctx context.Context, table string, r io.Reade
 
 		return t.doCopy(ctx)
 	`)
-//line database_tpl.qtpl:318
+//line database_tpl.qtpl:312
 		}
-//line database_tpl.qtpl:318
+//line database_tpl.qtpl:312
 		qw422016.N().S(`
 `)
-//line database_tpl.qtpl:319
+//line database_tpl.qtpl:313
 	}
-//line database_tpl.qtpl:319
+//line database_tpl.qtpl:313
 	qw422016.N().S(`	default:
 		return -1, dbEngine.NewErrNotFoundTable(table)
 	}
 }
 `)
-//line database_tpl.qtpl:324
+//line database_tpl.qtpl:318
 	for _, name := range listTables {
-//line database_tpl.qtpl:324
+//line database_tpl.qtpl:318
 		StreamCreateTableConstructor(qw422016, strcase.ToCamel(name), name)
-//line database_tpl.qtpl:324
+//line database_tpl.qtpl:318
 	}
-//line database_tpl.qtpl:325
+//line database_tpl.qtpl:319
 	for _, name := range listRoutines {
-//line database_tpl.qtpl:325
+//line database_tpl.qtpl:319
 		c.StreamCreateRoutinesInvoker(qw422016, c.Routines[name].(*psql.Routine), name)
-//line database_tpl.qtpl:325
+//line database_tpl.qtpl:319
 	}
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 }
 
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 func (c *PackageBuilder) WriteCreateDatabase(qq422016 qtio422016.Writer, title string, imports, listTables, listRoutines []string) {
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	c.StreamCreateDatabase(qw422016, title, imports, listTables, listRoutines)
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	qt422016.ReleaseWriter(qw422016)
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 }
 
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 func (c *PackageBuilder) CreateDatabase(title string, imports, listTables, listRoutines []string) string {
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	qb422016 := qt422016.AcquireByteBuffer()
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	c.WriteCreateDatabase(qb422016, title, imports, listTables, listRoutines)
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	qs422016 := string(qb422016.B)
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	qt422016.ReleaseByteBuffer(qb422016)
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 	return qs422016
-//line database_tpl.qtpl:326
+//line database_tpl.qtpl:320
 }
 
-//line database_tpl.qtpl:328
+//line database_tpl.qtpl:322
 func (c *PackageBuilder) StreamCreateTypeInterface(qw422016 *qt422016.Writer, t dbEngine.Types, typeName, name, typeCol string, rawAttr []dbEngine.TypesAttr) {
-//line database_tpl.qtpl:330
+//line database_tpl.qtpl:324
 	// NOTE: "fmt" and "database/sql/driver", both used literally in the Scan/
 	// DecodeDatabaseSQLValue/PlanEncode/DecodeValue bodies below, are added to the
 	// import list in PackageBuilder.PrepareDatabase, not here - see the NOTE at the
@@ -565,41 +559,41 @@ func (c *PackageBuilder) StreamCreateTypeInterface(qw422016 *qt422016.Writer, t 
 		elemPgName = rawAttr[0].Type
 	}
 
-//line database_tpl.qtpl:351
+//line database_tpl.qtpl:345
 	qw422016.N().S(`
 `)
-//line database_tpl.qtpl:353
+//line database_tpl.qtpl:347
 	if len(t.Enumerates) == 0 && len(t.Attr) > 0 && t.Attr[0].Name != "domain" {
-//line database_tpl.qtpl:353
+//line database_tpl.qtpl:347
 		qw422016.N().S(`// `)
-//line database_tpl.qtpl:354
+//line database_tpl.qtpl:348
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:354
+//line database_tpl.qtpl:348
 		qw422016.N().S(` represents PostgreSQL composite type `)
-//line database_tpl.qtpl:354
+//line database_tpl.qtpl:348
 		qw422016.E().S(name)
-//line database_tpl.qtpl:354
+//line database_tpl.qtpl:348
 		qw422016.N().S(`
 type `)
-//line database_tpl.qtpl:355
+//line database_tpl.qtpl:349
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:355
+//line database_tpl.qtpl:349
 		qw422016.N().S(` struct {
 `)
-//line database_tpl.qtpl:356
+//line database_tpl.qtpl:350
 		if t.Type == 'r' {
-//line database_tpl.qtpl:356
+//line database_tpl.qtpl:350
 			qw422016.N().S(`pgtype.Range[`)
-//line database_tpl.qtpl:356
+//line database_tpl.qtpl:350
 			qw422016.E().S(elemGoType)
-//line database_tpl.qtpl:356
+//line database_tpl.qtpl:350
 			qw422016.N().S(`]
 `)
-//line database_tpl.qtpl:357
+//line database_tpl.qtpl:351
 		}
-//line database_tpl.qtpl:357
+//line database_tpl.qtpl:351
 		qw422016.N().S(`    `)
-//line database_tpl.qtpl:359
+//line database_tpl.qtpl:353
 		maxName := len(slices.MaxFunc(t.Attr, func(a, b dbEngine.TypesAttr) int {
 			return len(a.Name) - len(b.Name)
 		}).Name)
@@ -607,74 +601,74 @@ type `)
 			return len(a.Type) - len(b.Type)
 		}).Type)
 
-//line database_tpl.qtpl:365
+//line database_tpl.qtpl:359
 		qw422016.N().S(`
 `)
-//line database_tpl.qtpl:366
+//line database_tpl.qtpl:360
 		for _, attr := range t.Attr {
-//line database_tpl.qtpl:366
+//line database_tpl.qtpl:360
 			qw422016.N().S(`	`)
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 			qw422016.N().S(fmt.Sprintf("%-*s\t\t%-*s\t `json:\"%s", maxName, strcase.ToCamel(attr.Name), maxType, attr.Type, attr.Name))
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 			if !attr.NotOmited() {
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 				qw422016.N().S(`,omitempty`)
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 			}
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 			qw422016.N().S(`"`)
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 			qw422016.N().S("`")
-//line database_tpl.qtpl:367
+//line database_tpl.qtpl:361
 			qw422016.N().S(`
 `)
-//line database_tpl.qtpl:368
+//line database_tpl.qtpl:362
 		}
-//line database_tpl.qtpl:369
+//line database_tpl.qtpl:363
 		if t.Type == 'r' {
-//line database_tpl.qtpl:369
+//line database_tpl.qtpl:363
 			qw422016.N().S(`	LowerType pgtype.BoundType
 	UpperType pgtype.BoundType
 `)
-//line database_tpl.qtpl:372
+//line database_tpl.qtpl:366
 		}
-//line database_tpl.qtpl:372
+//line database_tpl.qtpl:366
 		qw422016.N().S(`
 	Valid bool
 
 }
 
 func (dst *`)
-//line database_tpl.qtpl:378
+//line database_tpl.qtpl:372
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:378
+//line database_tpl.qtpl:372
 		qw422016.N().S(`) FormatSupported(format int16) bool {
 	return format == pgtype.BinaryFormatCode
 }
 
 func (dst *`)
-//line database_tpl.qtpl:382
+//line database_tpl.qtpl:376
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:382
+//line database_tpl.qtpl:376
 		qw422016.N().S(`) PreferredFormat() int16 {
 	return pgtype.BinaryFormatCode
 }
 
 // PlanEncode implement pgtype.Codec interface
 func (dst *`)
-//line database_tpl.qtpl:387
+//line database_tpl.qtpl:381
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:387
+//line database_tpl.qtpl:381
 		qw422016.N().S(`) PlanEncode(m *pgtype.Map, oid uint32, format int16, value any) pgtype.EncodePlan {
 	`)
-//line database_tpl.qtpl:388
+//line database_tpl.qtpl:382
 		if t.Type == 'r' {
-//line database_tpl.qtpl:388
+//line database_tpl.qtpl:382
 			qw422016.N().S(`	typ, ok := m.TypeForName("`)
-//line database_tpl.qtpl:389
+//line database_tpl.qtpl:383
 			qw422016.E().S(elemPgName)
-//line database_tpl.qtpl:389
+//line database_tpl.qtpl:383
 			qw422016.N().S(`")
 	if !ok {
 		return nil
@@ -682,24 +676,24 @@ func (dst *`)
 
 	switch v := value.(type) {
 	case `)
-//line database_tpl.qtpl:395
+//line database_tpl.qtpl:389
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:395
+//line database_tpl.qtpl:389
 			qw422016.N().S(`:
 		return (&pgtype.RangeCodec{ElementType: typ}).PlanEncode(m, typ.OID, format, v.Range)
 	case *`)
-//line database_tpl.qtpl:397
+//line database_tpl.qtpl:391
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:397
+//line database_tpl.qtpl:391
 			qw422016.N().S(`:
 		return (&pgtype.RangeCodec{ElementType: typ}).PlanEncode(m, typ.OID, format, v.Range)
 	default:
 		return nil
 	}
 	`)
-//line database_tpl.qtpl:402
+//line database_tpl.qtpl:396
 		} else {
-//line database_tpl.qtpl:402
+//line database_tpl.qtpl:396
 			qw422016.N().S(`	if _, ok := value.(pgtype.CompositeIndexGetter); !ok {
 		return nil
 	}
@@ -708,82 +702,82 @@ func (dst *`)
 	}
 
 	fieldOIDs := make([]uint32, `)
-//line database_tpl.qtpl:410
+//line database_tpl.qtpl:404
 			qw422016.N().D(len(rawAttr))
-//line database_tpl.qtpl:410
+//line database_tpl.qtpl:404
 			qw422016.N().S(`)
 	`)
-//line database_tpl.qtpl:411
+//line database_tpl.qtpl:405
 			for i, attr := range rawAttr {
-//line database_tpl.qtpl:411
+//line database_tpl.qtpl:405
 				qw422016.N().S(`
 	if typ, ok := m.TypeForName("`)
-//line database_tpl.qtpl:412
+//line database_tpl.qtpl:406
 				qw422016.E().S(attr.Type)
-//line database_tpl.qtpl:412
+//line database_tpl.qtpl:406
 				qw422016.N().S(`"); ok {
 		fieldOIDs[`)
-//line database_tpl.qtpl:413
+//line database_tpl.qtpl:407
 				qw422016.N().D(i)
-//line database_tpl.qtpl:413
+//line database_tpl.qtpl:407
 				qw422016.N().S(`] = typ.OID
 	}
 	`)
-//line database_tpl.qtpl:415
+//line database_tpl.qtpl:409
 			}
-//line database_tpl.qtpl:415
+//line database_tpl.qtpl:409
 			qw422016.N().S(`
 
 	return &`)
-//line database_tpl.qtpl:417
+//line database_tpl.qtpl:411
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:417
+//line database_tpl.qtpl:411
 			qw422016.N().S(`EncodePlan{m: m, fieldOIDs: fieldOIDs}
 	`)
-//line database_tpl.qtpl:418
+//line database_tpl.qtpl:412
 		}
-//line database_tpl.qtpl:418
+//line database_tpl.qtpl:412
 		qw422016.N().S(`}
 
 `)
-//line database_tpl.qtpl:421
+//line database_tpl.qtpl:415
 		if t.Type != 'r' {
-//line database_tpl.qtpl:421
+//line database_tpl.qtpl:415
 			qw422016.N().S(`
 // IsNull implement pgtype.CompositeIndexGetter interface
 func (dst *`)
-//line database_tpl.qtpl:423
+//line database_tpl.qtpl:417
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:423
+//line database_tpl.qtpl:417
 			qw422016.N().S(`) IsNull() bool {
 	return !dst.Valid
 }
 
 // Index implement pgtype.CompositeIndexGetter interface
 func (dst *`)
-//line database_tpl.qtpl:428
+//line database_tpl.qtpl:422
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:428
+//line database_tpl.qtpl:422
 			qw422016.N().S(`) Index(i int) any {
 	switch i {
 	`)
-//line database_tpl.qtpl:430
+//line database_tpl.qtpl:424
 			for i, attr := range t.Attr {
-//line database_tpl.qtpl:430
+//line database_tpl.qtpl:424
 				qw422016.N().S(`case `)
-//line database_tpl.qtpl:430
+//line database_tpl.qtpl:424
 				qw422016.N().D(i)
-//line database_tpl.qtpl:430
+//line database_tpl.qtpl:424
 				qw422016.N().S(`:
 		return dst.`)
-//line database_tpl.qtpl:431
+//line database_tpl.qtpl:425
 				qw422016.E().S(strcase.ToCamel(attr.Name))
-//line database_tpl.qtpl:431
+//line database_tpl.qtpl:425
 				qw422016.N().S(`
 	`)
-//line database_tpl.qtpl:432
+//line database_tpl.qtpl:426
 			}
-//line database_tpl.qtpl:432
+//line database_tpl.qtpl:426
 			qw422016.N().S(`
 	default:
 		panic("invalid index")
@@ -791,28 +785,28 @@ func (dst *`)
 }
 
 // `)
-//line database_tpl.qtpl:438
+//line database_tpl.qtpl:432
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:438
+//line database_tpl.qtpl:432
 			qw422016.N().S(`EncodePlan builds the composite wire format for `)
-//line database_tpl.qtpl:438
+//line database_tpl.qtpl:432
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:438
+//line database_tpl.qtpl:432
 			qw422016.N().S(`,
 // following the same builder pattern as pgtype.CompositeCodec's own encode plans.
 type `)
-//line database_tpl.qtpl:440
+//line database_tpl.qtpl:434
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:440
+//line database_tpl.qtpl:434
 			qw422016.N().S(`EncodePlan struct {
 	m         *pgtype.Map
 	fieldOIDs []uint32
 }
 
 func (plan *`)
-//line database_tpl.qtpl:445
+//line database_tpl.qtpl:439
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:445
+//line database_tpl.qtpl:439
 			qw422016.N().S(`EncodePlan) Encode(value any, buf []byte) ([]byte, error) {
 	getter := value.(pgtype.CompositeIndexGetter)
 	if getter.IsNull() {
@@ -827,23 +821,23 @@ func (plan *`)
 	return b.Finish()
 }
 `)
-//line database_tpl.qtpl:458
+//line database_tpl.qtpl:452
 		}
-//line database_tpl.qtpl:458
+//line database_tpl.qtpl:452
 		qw422016.N().S(`
 
 // PlanScan implement pgtype.Codec interface. dst here is only a stateless method
 // holder for Scan (below) - see the note on Scan for why it never reads its own
 // fields.
 func (dst *`)
-//line database_tpl.qtpl:463
+//line database_tpl.qtpl:457
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:463
+//line database_tpl.qtpl:457
 		qw422016.N().S(`) PlanScan(m *pgtype.Map, oid uint32, format int16, target any) pgtype.ScanPlan {
 	if _, ok := target.(*`)
-//line database_tpl.qtpl:464
+//line database_tpl.qtpl:458
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:464
+//line database_tpl.qtpl:458
 		qw422016.N().S(`); !ok {
 		return nil
 	}
@@ -852,9 +846,9 @@ func (dst *`)
 }
 
 func (dst *`)
-//line database_tpl.qtpl:471
+//line database_tpl.qtpl:465
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:471
+//line database_tpl.qtpl:465
 		qw422016.N().S(`) DecodeDatabaseSQLValue(m *pgtype.Map, oid uint32, format int16, src []byte) (driver.Value, error) {
 	if src == nil {
 		return nil, nil
@@ -875,50 +869,50 @@ func (dst *`)
 }
 
 func (dst *`)
-//line database_tpl.qtpl:490
+//line database_tpl.qtpl:484
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:490
+//line database_tpl.qtpl:484
 		qw422016.N().S(`) DecodeValue(m *pgtype.Map, oid uint32, format int16, src []byte) (any, error) {
 	if src == nil {
 		return nil, nil
 	}
 	`)
-//line database_tpl.qtpl:494
+//line database_tpl.qtpl:488
 		if t.Type == 'r' {
-//line database_tpl.qtpl:494
+//line database_tpl.qtpl:488
 			qw422016.N().S(`	typ, ok := m.TypeForName("`)
-//line database_tpl.qtpl:495
+//line database_tpl.qtpl:489
 			qw422016.E().S(elemPgName)
-//line database_tpl.qtpl:495
+//line database_tpl.qtpl:489
 			qw422016.N().S(`")
 	if !ok {
 		return nil, fmt.Errorf("unable to find pgtype for range element %q", "`)
-//line database_tpl.qtpl:497
+//line database_tpl.qtpl:491
 			qw422016.E().S(elemPgName)
-//line database_tpl.qtpl:497
+//line database_tpl.qtpl:491
 			qw422016.N().S(`")
 	}
 
 	return (&pgtype.RangeCodec{ElementType: typ}).DecodeValue(m, typ.OID, format, src)
 	`)
-//line database_tpl.qtpl:501
+//line database_tpl.qtpl:495
 		} else {
-//line database_tpl.qtpl:501
+//line database_tpl.qtpl:495
 			qw422016.N().S(`	if format != pgtype.BinaryFormatCode {
 		return nil, fmt.Errorf("DecodeValue: unsupported format code %d", format)
 	}
 
 	values := make(map[string]any, `)
-//line database_tpl.qtpl:506
+//line database_tpl.qtpl:500
 			qw422016.N().D(len(t.Attr))
-//line database_tpl.qtpl:506
+//line database_tpl.qtpl:500
 			qw422016.N().S(`)
 	c := pgtype.NewCompositeBinaryScanner(m, src)
 
 	`)
-//line database_tpl.qtpl:509
+//line database_tpl.qtpl:503
 			for _, attr := range t.Attr {
-//line database_tpl.qtpl:509
+//line database_tpl.qtpl:503
 				qw422016.N().S(`	if !c.Next() {
 		return nil, c.Err()
 	}
@@ -927,57 +921,57 @@ func (dst *`)
 		fieldPlan := m.PlanScan(c.OID(), pgtype.BinaryFormatCode, &v)
 		if fieldPlan == nil {
 			return nil, fmt.Errorf("unable to scan OID %d in binary format into field %q", c.OID(), "`)
-//line database_tpl.qtpl:517
+//line database_tpl.qtpl:511
 				qw422016.E().S(attr.Name)
-//line database_tpl.qtpl:517
+//line database_tpl.qtpl:511
 				qw422016.N().S(`")
 		}
 		if err := fieldPlan.Scan(c.Bytes(), &v); err != nil {
 			return nil, err
 		}
 		values["`)
-//line database_tpl.qtpl:522
+//line database_tpl.qtpl:516
 				qw422016.E().S(attr.Name)
-//line database_tpl.qtpl:522
+//line database_tpl.qtpl:516
 				qw422016.N().S(`"] = v
 	}
 	`)
-//line database_tpl.qtpl:524
+//line database_tpl.qtpl:518
 			}
-//line database_tpl.qtpl:524
+//line database_tpl.qtpl:518
 			qw422016.N().S(`
 
 	return values, c.Err()
 	`)
-//line database_tpl.qtpl:527
+//line database_tpl.qtpl:521
 		}
-//line database_tpl.qtpl:527
+//line database_tpl.qtpl:521
 		qw422016.N().S(`}
 // Scan implement pgtype.ScanPlan interface
 func (dst *`)
-//line database_tpl.qtpl:530
+//line database_tpl.qtpl:524
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:530
+//line database_tpl.qtpl:524
 		qw422016.N().S(`) ScanIndex(i int) any {
 	switch i {
 	`)
-//line database_tpl.qtpl:532
+//line database_tpl.qtpl:526
 		for i, attr := range t.Attr {
-//line database_tpl.qtpl:532
+//line database_tpl.qtpl:526
 			qw422016.N().S(`case `)
-//line database_tpl.qtpl:532
+//line database_tpl.qtpl:526
 			qw422016.N().D(i)
-//line database_tpl.qtpl:532
+//line database_tpl.qtpl:526
 			qw422016.N().S(`:
         return &dst.`)
-//line database_tpl.qtpl:533
+//line database_tpl.qtpl:527
 			qw422016.E().S(strcase.ToCamel(attr.Name))
-//line database_tpl.qtpl:533
+//line database_tpl.qtpl:527
 			qw422016.N().S(`
     `)
-//line database_tpl.qtpl:534
+//line database_tpl.qtpl:528
 		}
-//line database_tpl.qtpl:534
+//line database_tpl.qtpl:528
 		qw422016.N().S(`
    	default:
 		panic("invalid index")
@@ -985,30 +979,30 @@ func (dst *`)
 }
 // Scan implement pgtype.ScanPlan interface. PlanScan (below) hands back this same
 // method regardless of which *`)
-//line database_tpl.qtpl:540
+//line database_tpl.qtpl:534
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:540
+//line database_tpl.qtpl:534
 		qw422016.N().S(` it happens to be called on - a
 // registered Codec is a single shared instance reused for every row/column of this
 // OID, so the actual per-call destination is always the `)
-//line database_tpl.qtpl:540
+//line database_tpl.qtpl:534
 		qw422016.N().S("`")
-//line database_tpl.qtpl:540
+//line database_tpl.qtpl:534
 		qw422016.N().S(`target`)
-//line database_tpl.qtpl:540
+//line database_tpl.qtpl:534
 		qw422016.N().S("`")
-//line database_tpl.qtpl:540
+//line database_tpl.qtpl:534
 		qw422016.N().S(` argument, never
 // this method's own receiver.
 func (dst *`)
-//line database_tpl.qtpl:544
+//line database_tpl.qtpl:538
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:544
+//line database_tpl.qtpl:538
 		qw422016.N().S(`) Scan(src []byte, target any) error {
 	dest, ok := target.(*`)
-//line database_tpl.qtpl:545
+//line database_tpl.qtpl:539
 		qw422016.E().S(typeName)
-//line database_tpl.qtpl:545
+//line database_tpl.qtpl:539
 		qw422016.N().S(`)
 	if !ok {
 		return fmt.Errorf("Scan: unsupported target type %T", target)
@@ -1020,20 +1014,20 @@ func (dst *`)
 	}
 	m := pgtype.NewMap()
 	`)
-//line database_tpl.qtpl:555
+//line database_tpl.qtpl:549
 		if t.Type == 'r' {
-//line database_tpl.qtpl:555
+//line database_tpl.qtpl:549
 			qw422016.N().S(`
 	typ, ok := m.TypeForName("`)
-//line database_tpl.qtpl:556
+//line database_tpl.qtpl:550
 			qw422016.E().S(elemPgName)
-//line database_tpl.qtpl:556
+//line database_tpl.qtpl:550
 			qw422016.N().S(`")
 	if !ok {
 		return fmt.Errorf("unable to find pgtype for range element %q", "`)
-//line database_tpl.qtpl:558
+//line database_tpl.qtpl:552
 			qw422016.E().S(elemPgName)
-//line database_tpl.qtpl:558
+//line database_tpl.qtpl:552
 			qw422016.N().S(`")
 	}
 
@@ -1042,9 +1036,9 @@ func (dst *`)
 		return err
 	}
 	`)
-//line database_tpl.qtpl:565
+//line database_tpl.qtpl:559
 		} else {
-//line database_tpl.qtpl:565
+//line database_tpl.qtpl:559
 			qw422016.N().S(`
 
 	c := pgtype.NewCompositeBinaryScanner(m, src)
@@ -1066,9 +1060,9 @@ func (dst *`)
 		}
 	}
 `)
-//line database_tpl.qtpl:585
+//line database_tpl.qtpl:579
 		}
-//line database_tpl.qtpl:585
+//line database_tpl.qtpl:579
 		qw422016.N().S(`
 	dest.Valid = true
 
@@ -1076,12 +1070,12 @@ func (dst *`)
 }
 
 `)
-//line database_tpl.qtpl:592
+//line database_tpl.qtpl:586
 		if t.Type != 'r' {
-//line database_tpl.qtpl:592
+//line database_tpl.qtpl:586
 			qw422016.N().S(`
 `)
-//line database_tpl.qtpl:594
+//line database_tpl.qtpl:588
 			stringFmt := ""
 			for i, attr := range t.Attr {
 				if i > 0 {
@@ -1090,15 +1084,15 @@ func (dst *`)
 				stringFmt += attr.Name + ": %v"
 			}
 
-//line database_tpl.qtpl:601
+//line database_tpl.qtpl:595
 			qw422016.N().S(`
 // String implements fmt.Stringer by reading struct fields directly (not a
 // re-decode, no reflection - every field access below is resolved at compile
 // time). fmt.Sprintf("%v", ...) picks this up automatically for a single
 // value and for each element when formatting a []*`)
-//line database_tpl.qtpl:605
+//line database_tpl.qtpl:599
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:605
+//line database_tpl.qtpl:599
 			qw422016.N().S(` slice (see
 // routines.qtpl), so callers like ToStandardColumnValueType need no
 // type-specific or reflect-based handling of their own. Range types are
@@ -1106,100 +1100,100 @@ func (dst *`)
 // through the embedded pgtype.Range[T]) instead, so this would just compete
 // with that existing, bound-aware formatting.
 func (dst *`)
-//line database_tpl.qtpl:611
+//line database_tpl.qtpl:605
 			qw422016.E().S(typeName)
-//line database_tpl.qtpl:611
+//line database_tpl.qtpl:605
 			qw422016.N().S(`) String() string {
 	if !dst.Valid {
 		return ""
 	}
 
 	return fmt.Sprintf("`)
-//line database_tpl.qtpl:616
+//line database_tpl.qtpl:610
 			qw422016.N().S(stringFmt)
-//line database_tpl.qtpl:616
+//line database_tpl.qtpl:610
 			qw422016.N().S(`",
 `)
-//line database_tpl.qtpl:617
+//line database_tpl.qtpl:611
 			for _, attr := range t.Attr {
-//line database_tpl.qtpl:617
+//line database_tpl.qtpl:611
 				qw422016.N().S(`		dst.`)
-//line database_tpl.qtpl:618
+//line database_tpl.qtpl:612
 				qw422016.E().S(strcase.ToCamel(attr.Name))
-//line database_tpl.qtpl:618
+//line database_tpl.qtpl:612
 				qw422016.N().S(`,
 `)
-//line database_tpl.qtpl:619
+//line database_tpl.qtpl:613
 			}
-//line database_tpl.qtpl:619
+//line database_tpl.qtpl:613
 			qw422016.N().S(`	)
 }
 `)
-//line database_tpl.qtpl:622
+//line database_tpl.qtpl:616
 		}
-//line database_tpl.qtpl:622
+//line database_tpl.qtpl:616
 		qw422016.N().S(`
 
 `)
-//line database_tpl.qtpl:624
+//line database_tpl.qtpl:618
 	}
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 }
 
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 func (c *PackageBuilder) WriteCreateTypeInterface(qq422016 qtio422016.Writer, t dbEngine.Types, typeName, name, typeCol string, rawAttr []dbEngine.TypesAttr) {
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	c.StreamCreateTypeInterface(qw422016, t, typeName, name, typeCol, rawAttr)
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	qt422016.ReleaseWriter(qw422016)
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 }
 
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 func (c *PackageBuilder) CreateTypeInterface(t dbEngine.Types, typeName, name, typeCol string, rawAttr []dbEngine.TypesAttr) string {
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	qb422016 := qt422016.AcquireByteBuffer()
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	c.WriteCreateTypeInterface(qb422016, t, typeName, name, typeCol, rawAttr)
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	qs422016 := string(qb422016.B)
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	qt422016.ReleaseByteBuffer(qb422016)
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 	return qs422016
-//line database_tpl.qtpl:625
+//line database_tpl.qtpl:619
 }
 
 // end CreateTypeInterface
 //
 
-//line database_tpl.qtpl:628
+//line database_tpl.qtpl:622
 func StreamCreateTableConstructor(qw422016 *qt422016.Writer, goName, name string) {
-//line database_tpl.qtpl:628
+//line database_tpl.qtpl:622
 	qw422016.N().S(`// New`)
-//line database_tpl.qtpl:629
+//line database_tpl.qtpl:623
 	qw422016.E().S(goName)
-//line database_tpl.qtpl:629
+//line database_tpl.qtpl:623
 	qw422016.N().S(` create new instance of table `)
-//line database_tpl.qtpl:629
+//line database_tpl.qtpl:623
 	qw422016.E().S(goName)
-//line database_tpl.qtpl:629
+//line database_tpl.qtpl:623
 	qw422016.N().S(`
 func (d *Database) New`)
-//line database_tpl.qtpl:630
+//line database_tpl.qtpl:624
 	qw422016.E().S(goName)
-//line database_tpl.qtpl:630
+//line database_tpl.qtpl:624
 	qw422016.N().S(`(ctx context.Context) (*`)
-//line database_tpl.qtpl:630
+//line database_tpl.qtpl:624
 	qw422016.E().S(goName)
-//line database_tpl.qtpl:630
+//line database_tpl.qtpl:624
 	qw422016.N().S(`, error) {
 	switch table, err := New`)
-//line database_tpl.qtpl:631
+//line database_tpl.qtpl:625
 	qw422016.E().S(goName)
-//line database_tpl.qtpl:631
+//line database_tpl.qtpl:625
 	qw422016.N().S(`(d.DB); err.(type) {
 	case nil:
 		return table, nil
@@ -1207,9 +1201,9 @@ func (d *Database) New`)
 	// no found on Database - get data of table from Conn
 	case dbEngine.ErrNotFoundTable:
 		table, err := New`)
-//line database_tpl.qtpl:637
+//line database_tpl.qtpl:631
 	qw422016.E().S(goName)
-//line database_tpl.qtpl:637
+//line database_tpl.qtpl:631
 	qw422016.N().S(`FromConn(ctx, d.PsqlConn())
 		if err != nil {
 			return nil, err
@@ -1222,31 +1216,31 @@ func (d *Database) New`)
 	}
 }
 `)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 }
 
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 func WriteCreateTableConstructor(qq422016 qtio422016.Writer, goName, name string) {
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	StreamCreateTableConstructor(qw422016, goName, name)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	qt422016.ReleaseWriter(qw422016)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 }
 
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 func CreateTableConstructor(goName, name string) string {
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	qb422016 := qt422016.AcquireByteBuffer()
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	WriteCreateTableConstructor(qb422016, goName, name)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	qs422016 := string(qb422016.B)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	qt422016.ReleaseByteBuffer(qb422016)
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 	return qs422016
-//line database_tpl.qtpl:648
+//line database_tpl.qtpl:642
 }
