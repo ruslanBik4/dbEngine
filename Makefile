@@ -6,7 +6,6 @@ DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/dbengine?sslmode=dis
 MYSQL_URL    ?= mysql://root:root@localhost:3306/dbengine
 MARIADB_URL  ?= mysql://root:root@localhost:3307/dbengine
 ORACLE_URL   ?= oracle://dbengine:dbengine@localhost:1521/FREEPDB1
-export DATABASE_URL
 
 define increment
 	$(eval v := $(shell git describe --tags --abbrev=0 | sed -Ee 's/^v|-.*//'))
@@ -38,7 +37,7 @@ fmt-check:
 vet:
 	go vet ./...
 
-test: ## unit tests (no database needed)
+test: ## unit tests; database tests run only when DATABASE_URL, MYSQL_URL or ORACLE_URL is set in your shell
 	go test -race ./...
 
 tests: test
@@ -46,8 +45,8 @@ tests: test
 test_cover: ## unit tests with coverage report
 	go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -1
 
-test-db: test examples ## tests and examples against $DATABASE_URL (see docker-compose.yml)
-	EXCEL_TEST_PG_URL="$(DATABASE_URL)" go test -count=1 ./dbEngine/excel/...
+test-db: examples ## all tests and examples against $(DATABASE_URL) (see docker-compose.yml)
+	DATABASE_URL="$(DATABASE_URL)" EXCEL_TEST_PG_URL="$(DATABASE_URL)" go test -race -count=1 ./...
 
 test-other: ## MySQL, MariaDB and Oracle tests (start them with make db-up-all)
 	MYSQL_URL="$(MYSQL_URL)" go test -count=1 ./dbEngine/mysql/...
@@ -63,10 +62,10 @@ lint: ## golangci-lint (installs the pinned version when missing)
 generate: ## rebuild quicktemplate files of the code generator
 	go generate ./generators/...
 
-examples: ## run every example against $DATABASE_URL
-	cd examples/quickstart && go run .
-	cd examples/migrations && go run .
-	cd examples/codegen && go run .
+examples: ## run every example against $(DATABASE_URL)
+	cd examples/quickstart && DATABASE_URL="$(DATABASE_URL)" go run .
+	cd examples/migrations && DATABASE_URL="$(DATABASE_URL)" go run .
+	cd examples/codegen && DATABASE_URL="$(DATABASE_URL)" go run .
 	cd examples/codegen-sqlite && go run .
 	go run ./examples/multidb -driver sqlite -url file:multidb.db
 

@@ -17,6 +17,20 @@
             </Attribute>
           </value>
         </entry>
+        <entry key="/dbEngine/csv/testdata/products.csv">
+          <value>
+            <Attribute>
+              <option name="separator" value="," />
+            </Attribute>
+          </value>
+        </entry>
+        <entry key="/generators/go/testdata/products.csv">
+          <value>
+            <Attribute>
+              <option name="separator" value="," />
+            </Attribute>
+          </value>
+        </entry>
       </map>
     </option>
   </component>
