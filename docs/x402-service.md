@@ -99,7 +99,9 @@ needs `ReadBufferSize` above the default 4096 (16 KB is plenty).
 The gozaurus gate does exactly this in its `codegen` package: the routes are
 `/api/codegen/v1/generate` (paid), `/api/codegen/v1/preview`, `/api/codegen/` and
 `/api/codegen/openapi.json`, configured by the same `X402_*` variables (`PUBLIC_URL` falls back
-to `SITE_URL`) and switched off while `X402_PAY_TO` is not set.
+to `SITE_URL`) and switched off while `X402_PAY_TO` is not set. At the site root it also serves
+`/openapi.json` (with `x-payment-info` on the paid operation) and `/.well-known/x402`, the two
+documents x402scan and agentcash read to discover paid routes.
 
 ### Releasing for other modules
 
@@ -154,14 +156,15 @@ codegen.example.com {
    its public address goes into `X402_PAY_TO`; the server never needs a private key.
 2. **Testnet.** Deploy with the defaults (Base Sepolia, x402.org facilitator). Fund a separate
    buyer wallet with test USDC from Circle's testnet faucet and pay one call with any x402 client,
-   for example the Go client:
+   for example with `x402pay/cmd/x402-call`:
 
-   ```go
-   signer, _ := evmsigners.NewClientSignerFromPrivateKey(os.Getenv("BUYER_KEY"))
-   client := x402http.WrapHTTPClientWithPayment(http.DefaultClient, x402http.Newx402HTTPClient(
-       x402.Newx402Client().Register("eip155:*", evmclient.NewExactEvmScheme(signer, nil))))
-   resp, _ := client.Post("https://codegen.example.com/v1/generate", "application/json", body)
+   ```sh
+   cd x402pay
+   BUYER_PRIVATE_KEY=0x... go run ./cmd/x402-call -url https://gomc.dev/api/codegen/v1/generate
    ```
+
+   It prints the status, the settlement (transaction hash) and the Bazaar indexing result from
+   the `EXTENSION-RESPONSES` header.
 
 3. **CDP keys.** Create an API key at [cdp.coinbase.com](https://cdp.coinbase.com) and set
    `CDP_API_KEY_ID` / `CDP_API_KEY_SECRET`. The server then uses the CDP facilitator

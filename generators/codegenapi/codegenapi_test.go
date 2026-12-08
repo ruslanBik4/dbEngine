@@ -123,6 +123,20 @@ func TestDocs(t *testing.T) {
 	if _, err := json.Marshal(doc); err != nil {
 		t.Fatal(err)
 	}
+	op := paths["/api/codegen/v1/generate"].(map[string]any)["post"].(map[string]any)
+	price := op["x-payment-info"].(map[string]any)["price"].(map[string]any)
+	if price["amount"] != "0.01" || price["mode"] != "fixed" || price["currency"] != "USD" {
+		t.Errorf("price %v", price)
+	}
+	preview := paths["/api/codegen/v1/preview"].(map[string]any)["post"].(map[string]any)
+	schema := preview["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+	if got := schema["required"].([]string); len(got) != 2 {
+		t.Errorf("preview requires %v", got)
+	}
+	wk := WellKnown("https://example.com/", "/api/codegen")
+	if got := wk["resources"].([]string); got[0] != "https://example.com/api/codegen/v1/generate" {
+		t.Errorf("well-known %v", got)
+	}
 	info := Info("", Payment{Free: true})
 	if info["payment"].(map[string]any)["protocol"] != "none (development mode)" {
 		t.Errorf("free info: %v", info["payment"])

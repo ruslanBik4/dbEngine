@@ -4,6 +4,8 @@
 
 package codegenapi
 
+import "strings"
+
 // Name, description and tags of the service, for marketplaces and directories.
 const (
 	Name        = "dbEngine codegen"
@@ -41,6 +43,16 @@ var ExampleResponse = map[string]any{
 	"files": []map[string]string{
 		{"path": "Customers.cs", "content": "namespace Shop.Data;\n// model + CustomersRepository with Find/Insert/Update/Upsert/Delete ..."},
 	},
+}
+
+// PreviewSchema is the JSON Schema of the preview request: Request without language and package.
+var PreviewSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"database": RequestSchema["properties"].(map[string]any)["database"],
+		"ddl":      RequestSchema["properties"].(map[string]any)["ddl"],
+	},
+	"required": []string{"database", "ddl"},
 }
 
 // RequestSchema is the JSON Schema of Request.
@@ -126,6 +138,9 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 	}
 	body := map[string]any{"required": true, "content": map[string]any{
 		"application/json": map[string]any{"schema": RequestSchema, "example": ExampleRequest}}}
+	previewBody := map[string]any{"required": true, "content": map[string]any{
+		"application/json": map[string]any{"schema": PreviewSchema,
+			"example": map[string]any{"database": ExampleRequest["database"], "ddl": ExampleRequest["ddl"]}}}}
 	errResp := map[string]any{"description": "invalid request (not charged)", "content": map[string]any{
 		"application/json": map[string]any{"schema": map[string]any{"type": "object",
 			"properties": map[string]any{"error": map[string]any{"type": "string"}}}}}}
@@ -143,8 +158,9 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 		"paths": map[string]any{
 			base + GeneratePath: map[string]any{"post": map[string]any{
 				"operationId": "generate", "summary": "Generate models and data-access code from DDL",
-				"x-payment":   map[string]any{"protocol": "x402", "price": pay.Price, "network": pay.Network},
-				"requestBody": body,
+				"x-payment-info": PaymentInfo(pay),
+				"security":       []any{},
+				"requestBody":    body,
 				"responses": map[string]any{
 					"200": map[string]any{"description": "generated files", "content": map[string]any{
 						"application/json": map[string]any{"schema": ResponseSchema, "example": ExampleResponse}}},
@@ -154,9 +170,28 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 			}},
 			base + PreviewPath: map[string]any{"post": map[string]any{
 				"operationId": "preview", "summary": "Tables, columns and keys read from DDL (free)",
-				"requestBody": body,
+				"security":    []any{},
+				"requestBody": previewBody,
 				"responses":   map[string]any{"200": map[string]any{"description": "tables"}, "400": errResp},
 			}},
 		},
+	}
+}
+
+// PaymentInfo is the x-payment-info of the paid operation in the OpenAPI
+// document, as x402scan and agentcash discovery read it.
+func PaymentInfo(pay Payment) map[string]any {
+	return map[string]any{
+		"protocols": []any{map[string]any{"x402": map[string]any{"network": pay.Network}}},
+		"price":     map[string]any{"mode": "fixed", "currency": "USD", "amount": strings.TrimPrefix(pay.Price, "$")},
+	}
+}
+
+// WellKnown is the /.well-known/x402 document of a site that serves the API
+// at server+base: the paid resources, for x402 indexers.
+func WellKnown(server, base string) map[string]any {
+	return map[string]any{
+		"version":   1,
+		"resources": []string{strings.TrimRight(server, "/") + base + GeneratePath},
 	}
 }
