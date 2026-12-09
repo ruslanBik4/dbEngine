@@ -6,6 +6,9 @@ It works with every [supported database](databases.md); each one gets its own
 flavour of generated code. The output is
 gofmt-formatted and marked `// Code generated ... DO NOT EDIT.`
 
+Starting from a diagram instead of a database? [From a design](design-import.md) turns
+DBML, Mermaid, Prisma or D2 into the DDL first.
+
 ## Run
 
 ```sh
@@ -15,15 +18,15 @@ go run github.com/ruslanBik4/dbEngine/cmd/generate_db \
     -dst_path ./db
 ```
 
-| Flag         | Default                    | Meaning                                                                              |
-|--------------|----------------------------|--------------------------------------------------------------------------------------|
-| `-driver`    | `postgres`                 | `postgres`, `mysql` (also MariaDB), `sqlite` or `oracle`                             |
-| `-lang`      | `go`                       | `go`, `csharp`, `rust`, `kotlin` or `cpp`, see [Other languages](other-languages.md) |
-| `-package`   | last folder of `-dst_path` | namespace/package of C#, Kotlin and C++ code                                         |
-| `-db_url`    | `$DATABASE_URL`            | connection string; for postgres empty uses the `PG*` variables                       |
-| `-src_path`  | `cfg`                      | folder with `creator.yaml` and the `DB` folder of DDL files                          |
-| `-dst_path`  | `./db`                     | output folder (overrides `dst` from `creator.yaml`)                                  |
-| `-read_only` | `false`                    | only print tables, columns and routines: no migrations, no files                     |
+| Flag         | Default                    | Meaning                                                                                        |
+|--------------|----------------------------|------------------------------------------------------------------------------------------------|
+| `-driver`    | `postgres`                 | `postgres`, `mysql` (also MariaDB), `sqlite` or `oracle`                                       |
+| `-lang`      | `go`                       | `go`, `csharp`, `rust`, `kotlin`, `cpp` or `python`, see [Other languages](other-languages.md) |
+| `-package`   | last folder of `-dst_path` | namespace/package of C#, Kotlin and C++ code                                                   |
+| `-db_url`    | `$DATABASE_URL`            | connection string; for postgres empty uses the `PG*` variables                                 |
+| `-src_path`  | `cfg`                      | folder with `creator.yaml` and the `DB` folder of DDL files                                    |
+| `-dst_path`  | `./db`                     | output folder (overrides `dst` from `creator.yaml`)                                            |
+| `-read_only` | `false`                    | only print tables, columns and routines: no migrations, no files                               |
 
 For PostgreSQL, if `<src_path>/DB` exists, its DDL files are applied first,
 exactly as `dbEngine.NewDB` does (see [Migrations](migrations.md)). The code

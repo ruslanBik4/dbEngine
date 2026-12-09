@@ -1,0 +1,71 @@
+// Shop: a design from dbdiagram.io
+Project shop {
+  database_type: 'PostgreSQL'
+  Note: 'Online shop'
+}
+
+Enum order_status {
+  new
+  paid
+  shipped [note: 'left the warehouse']
+  "cancelled"
+}
+
+Table users as U {
+  id integer [pk, increment]
+  email varchar(255) [not null, unique, note: 'login']
+  name varchar(100)
+  is_admin boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'People who buy'
+}
+
+Table categories {
+  id integer [pk, increment]
+  title varchar(100) [not null, unique]
+}
+
+Table products {
+  id bigint [pk, increment]
+  sku varchar(32) [not null]
+  title text [not null]
+  price decimal(10,2) [not null, default: 0]
+  tags text[]
+  meta jsonb
+  category_id integer [ref: > categories.id]
+
+  indexes {
+    sku [unique, name: 'products_sku_key']
+    (category_id, title)
+  }
+}
+
+Table orders {
+  id bigint [pk, increment]
+  user_id integer [not null]
+  status order_status [not null, default: 'new']
+  total decimal(12,2) [not null, default: 0]
+  note text [note: '''
+    Free text
+    from the buyer''']
+  created_at timestamp [not null, default: `now()`]
+}
+
+Table order_items {
+  order_id bigint [not null]
+  product_id bigint [not null]
+  qty smallint [not null, default: 1]
+  price decimal(10,2) [not null]
+
+  indexes {
+    (order_id, product_id) [pk]
+    product_id
+  }
+}
+
+Ref: orders.user_id > U.id [delete: cascade]
+Ref {
+  order_items.order_id > orders.id [delete: cascade]
+}
+Ref: order_items.product_id > products.id
+Ref: products.id <> categories.id

@@ -49,7 +49,7 @@ var (
 	fDstPath  = flag.String("dst_path", "./db", "directory for generated files (overrides 'dst' from creator.yaml)")
 	fCfgPath  = flag.String("src_path", "cfg", "directory with creator.yaml and the DB folder of DDL files")
 	fOnlyShow = flag.Bool("read_only", false, "only print DB schema: no migrations, no code generation")
-	fLang     = flag.String("lang", "go", "language of the generated code: go, csharp, rust, kotlin or cpp")
+	fLang     = flag.String("lang", "go", "language of the generated code: go, csharp, rust, kotlin, cpp or python")
 	fPackage  = flag.String("package", "", "namespace/package of the generated code (csharp, kotlin, cpp); default: last folder of -dst_path")
 )
 

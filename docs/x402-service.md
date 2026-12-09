@@ -2,7 +2,8 @@
 
 The dbEngine generators as a paid HTTP API. A client — usually an
 AI agent — posts SQL `CREATE TABLE` statements and gets back models and data-access code for
-C# (Dapper), Rust (sqlx), Kotlin (Exposed) or C++ (SOCI). No database is needed: the DDL is
+C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (dataclasses + DB-API). No database is needed: the DDL
+is
 read by `schema.FromDDL`, which gives the same tables, types and keys as reading a live
 PostgreSQL, MySQL, MariaDB, SQLite or Oracle database.
 
@@ -41,7 +42,7 @@ Request (both POST endpoints; `language` and `package` only for `/v1/generate`):
 
 - `database`: `postgres`, `mysql`, `mariadb`, `sqlite` or `oracle` — the dialect of the DDL and
   of the SQL in the generated code.
-- `language`: `csharp`, `rust`, `kotlin` or `cpp`. Rust has no Oracle (sqlx has no Oracle driver).
+- `language`: `csharp`, `rust`, `kotlin`, `cpp` or `python`. Rust has no Oracle (sqlx has no Oracle driver).
 - `package`: C# namespace, Kotlin package or C++ namespace (dot separated identifiers); ignored
   for Rust. Defaults: `Generated.Data`, `generated.db`, `db`.
 - `ddl`: `CREATE TABLE` statements, optionally with `CREATE UNIQUE INDEX`,
@@ -187,7 +188,7 @@ Text for listing forms:
 
 - **Name:** dbEngine codegen
 - **One line:** SQL DDL in, typed models and data-access code out (C# Dapper, Rust sqlx, Kotlin
-  Exposed, C++ SOCI) for PostgreSQL, MySQL, MariaDB, SQLite and Oracle.
+  Exposed, C++ SOCI, Python DB-API) for PostgreSQL, MySQL, MariaDB, SQLite and Oracle.
 - **Category:** developer tools / code generation
 - **Payable endpoint:** `POST https://<your host>/v1/generate`, body as above, `200` with `files`.
 - **Docs:** `https://<your host>/openapi.json` and this page.

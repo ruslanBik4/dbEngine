@@ -71,10 +71,10 @@ func (p *ParserCfgDDL) writeColumns(sql string) {
 }
 
 func (p *ParserCfgDDL) writeNotNullColumns(newNotNulls []string) {
-	p.updDLL.WriteString(";\nUPDATE " + p.Name() + " SET " + strings.Join(newNotNulls, "=DEFAULT, ") + "=DEFAULT;\n")
+	p.updDLL.WriteString(";\nUPDATE " + QuoteName(p.Name()) + " SET " + strings.Join(newNotNulls, "=DEFAULT, ") + "=DEFAULT;\n")
 	for j, col := range newNotNulls {
 		if j == 0 {
-			p.updDLL.WriteString("ALTER TABLE " + p.Name())
+			p.updDLL.WriteString("ALTER TABLE " + QuoteName(p.Name()))
 		} else {
 			p.updDLL.WriteRune(',')
 		}
@@ -94,10 +94,7 @@ func (p *ParserCfgDDL) chkColumns(columns []ddlColumnDef) (newNotNulls []string,
 			continue
 		}
 
-		defaults := ""
-		if newDef := RegDefault.FindStringSubmatch(colDefine); len(newDef) > 0 {
-			defaults = newDef[1]
-		}
+		defaults := DefaultOf(colDefine)
 		if strings.HasPrefix(colName, `"`) {
 			colName = strings.Trim(colName, `"`)
 		} else {
@@ -126,7 +123,7 @@ func (p *ParserCfgDDL) chkColumns(columns []ddlColumnDef) (newNotNulls []string,
 func (p *ParserCfgDDL) chkAlterBuilder() {
 	if p.updDLL == nil {
 		p.updDLL = &strings.Builder{}
-		p.updDLL.WriteString("ALTER TABLE " + p.Name() + " ")
+		p.updDLL.WriteString("ALTER TABLE " + QuoteName(p.Name()) + " ")
 	} else {
 		p.updDLL.WriteRune(',')
 	}
@@ -155,10 +152,7 @@ func (p *ParserCfgDDL) checkColumn(col Column, colDefine string, flags []FlagCol
 
 	typeDef := getNewTypeDef(col, colDefine)
 
-	colName := col.Name()
-	if strings.IndexRune(colName, ' ') > 0 && !(strings.HasPrefix(colName, `"`) && strings.HasSuffix(colName, `"`)) {
-		colName = `"` + colName + `"`
-	}
+	colName := QuoteName(col.Name())
 
 	usingArray := ""
 	if slices.Contains(flags, ChgToArray) {
@@ -212,7 +206,7 @@ func (p *ParserCfgDDL) checkColumn(col Column, colDefine string, flags []FlagCol
 				_, _ = fmt.Fprintf(sqlDefaults, `;
 UPDATE %s SET %s=DEFAULT
 WHERE %[2]s is null;
-ALTER TABLE %[1]s `+tplAlterNotNull, p.Name(), colName)
+ALTER TABLE %[1]s `+tplAlterNotNull, QuoteName(p.Name()), colName)
 				continue
 			}
 		// set nullable
@@ -258,7 +252,7 @@ func getNewTypeDef(col Column, colDefine string) string {
 func (p *ParserCfgDDL) addComment(ddl string) bool {
 	if res := regCommentTable.FindAllStringSubmatch(ddl, -1); len(res) > 0 {
 		tokens := res[0]
-		if tokens[1] != p.Table.Name() {
+		if strings.Trim(tokens[1], `"`) != p.Table.Name() {
 			logs.StatusLog(ddl)
 			logError(errors.Errorf(errWrongTableName.Error(), tokens[1], "comment table"), ddl, p.filename)
 			return true
@@ -272,7 +266,7 @@ func (p *ParserCfgDDL) addComment(ddl string) bool {
 
 	} else if res := regCommentColumn.FindAllStringSubmatch(ddl, -1); len(res) > 0 {
 		tokens := res[0]
-		if tokens[1] != p.Table.Name() {
+		if strings.Trim(tokens[1], `"`) != p.Table.Name() {
 			logError(errors.Errorf(errWrongTableName.Error(), tokens[1], "comment column"), ddl, p.filename)
 			return true
 		}
@@ -387,7 +381,7 @@ func (p *ParserCfgDDL) updateIndex(ddl string) bool {
 }
 
 func (p *ParserCfgDDL) alterColumn(colName string, sAlter ...string) error {
-	ddl := fmt.Sprintf(`ALTER TABLE %s %s`, p.Name(), strings.Join(sAlter, ","))
+	ddl := fmt.Sprintf(`ALTER TABLE %s %s`, QuoteName(p.Name()), strings.Join(sAlter, ","))
 
 	switch p.runDDL(ddl); {
 	case p.err == nil:
@@ -398,9 +392,8 @@ func (p *ParserCfgDDL) alterColumn(colName string, sAlter ...string) error {
 		logs.ErrorLog(p.err, `Field %s.%s, different with define: '%s' %v`, p.Name(), ddl)
 
 	case IsErrorNullValues(p.err):
-		defaults := RegDefault.FindStringSubmatch(strings.ToLower(ddl))
-		if len(defaults) > 1 && defaults[1] > "" {
-			p.runDDL(fmt.Sprintf(`UPDATE %s SET %s=$1`, p.Name(), colName), defaults[1])
+		if defaults := DefaultOf(strings.ToLower(ddl)); defaults > "" {
+			p.runDDL(fmt.Sprintf(`UPDATE %s SET %s=$1`, QuoteName(p.Name()), QuoteName(colName)), defaults)
 		}
 
 	default:

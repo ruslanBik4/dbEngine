@@ -18,7 +18,8 @@ export DATABASE_URL="postgres://postgres:postgres@localhost:5432/dbengine?sslmod
 | [codegen](codegen)               | Generate a typed Go package with `cmd/generate_db` and use its structs and function wrappers.                                        |
 | [multidb](multidb)               | One program for MySQL/MariaDB, SQLite and Oracle: only the connection differs.                                                       |
 | [codegen-sqlite](codegen-sqlite) | Generated typed package for SQLite; runs without any server.                                                                         |
-| [languages](languages)           | The same shop in C# (Dapper), Rust (sqlx), Kotlin (Exposed) and C++ (SOCI), generated from SQLite.                                   |
+| [design](design)                 | A dbdiagram.io design (DBML) turned into DDL for each database, then into a database and code.                                       |
+| [languages](languages)           | The same shop in C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python, generated from SQLite.                           |
 
 Run an example from its own folder, because the DDL paths are relative:
 

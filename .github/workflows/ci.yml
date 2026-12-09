@@ -138,7 +138,7 @@ jobs:
         run: go run ./examples/multidb -driver ${{ matrix.driver }} -url "${{ matrix.url }}"
 
   languages:
-    name: generated C#, Rust, Kotlin, C++
+    name: generated C#, Rust, Kotlin, C++, Python
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -184,6 +184,18 @@ jobs:
       - name: C++
         working-directory: examples/languages/cpp
         run: cmake -S . -B build && cmake --build build && ./build/shop ../shop.db
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Python
+        working-directory: examples/languages/python
+        run: |
+          pip install mypy ruff
+          python -W error main.py
+          mypy --strict main.py shop_db
+          ruff check --line-length 100 .
 
   x402-server:
     runs-on: ubuntu-latest

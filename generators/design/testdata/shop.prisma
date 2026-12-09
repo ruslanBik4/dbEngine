@@ -1,0 +1,87 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum OrderStatus {
+  NEW     @map("new")
+  PAID    @map("paid")
+  SHIPPED @map("shipped")
+
+  @@map("order_status")
+}
+
+/// People who buy
+model User {
+  id        Int      @id @default(autoincrement())
+  /// login
+  email     String   @unique @db.VarChar(255)
+  name      String?  @db.VarChar(100)
+  isAdmin   Boolean  @default(false) @map("is_admin")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  orders    Order[]
+
+  @@map("users")
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  title    String    @unique @db.VarChar(100)
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id         BigInt      @id @default(autoincrement())
+  sku        String      @unique(map: "products_sku_key") @db.VarChar(32)
+  title      String
+  price      Decimal     @default(0) @db.Decimal(10, 2)
+  tags       String[]
+  meta       Json?
+  categoryId Int?        @map("category_id")
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  items      OrderItem[]
+  labels     Label[]
+
+  @@index([categoryId, title])
+  @@map("products")
+}
+
+model Label {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
+
+  @@map("labels")
+}
+
+model Order {
+  id        BigInt      @id @default(autoincrement())
+  userId    Int         @map("user_id")
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    OrderStatus @default(NEW)
+  total     Decimal     @default(0) @db.Decimal(12, 2)
+  note      String?
+  createdAt DateTime    @default(now()) @map("created_at")
+  items     OrderItem[]
+
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId   BigInt  @map("order_id")
+  productId BigInt  @map("product_id")
+  qty       Int     @default(1) @db.SmallInt
+  price     Decimal @db.Decimal(10, 2)
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@id([orderId, productId])
+  @@index([productId])
+  @@map("order_items")
+}

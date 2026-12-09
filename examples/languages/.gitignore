@@ -7,3 +7,5 @@ kotlin/build/
 kotlin/.gradle/
 kotlin/.kotlin/
 cpp/build/
+python/__pycache__/
+python/shop_db/__pycache__/

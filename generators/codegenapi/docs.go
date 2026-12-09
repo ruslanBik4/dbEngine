@@ -9,8 +9,8 @@ import "strings"
 // Name, description and tags of the service, for marketplaces and directories.
 const (
 	Name        = "dbEngine codegen"
-	Description = "Generates typed models and data-access code (C# Dapper, Rust sqlx, Kotlin Exposed, C++ SOCI) " +
-		"from SQL CREATE TABLE statements for PostgreSQL, MySQL, MariaDB, SQLite and Oracle."
+	Description = "Generates typed models and data-access code (C# Dapper, Rust sqlx, Kotlin Exposed, C++ SOCI, " +
+		"Python dataclasses + DB-API) from SQL CREATE TABLE statements for PostgreSQL, MySQL, MariaDB, SQLite and Oracle."
 	Source = "https://github.com/ruslanBik4/dbEngine"
 )
 
@@ -23,7 +23,7 @@ const (
 )
 
 // Tags of the service.
-var Tags = []string{"code-generation", "sql", "database", "orm", "developer-tools", "csharp", "rust", "kotlin", "cpp"}
+var Tags = []string{"code-generation", "sql", "database", "orm", "developer-tools", "csharp", "rust", "kotlin", "cpp", "python"}
 
 // ExampleRequest is a request body for docs and discovery metadata.
 var ExampleRequest = map[string]any{
@@ -64,15 +64,15 @@ var RequestSchema = map[string]any{
 			"description": "SQL dialect of the DDL and of the SQL in the generated code",
 		},
 		"language": map[string]any{
-			"type": "string", "enum": []string{"csharp", "rust", "kotlin", "cpp"},
-			"description": "csharp = Dapper, rust = sqlx (no oracle), kotlin = Exposed, cpp = SOCI",
+			"type": "string", "enum": []string{"csharp", "rust", "kotlin", "cpp", "python"},
+			"description": "csharp = Dapper, rust = sqlx (no oracle), kotlin = Exposed, cpp = SOCI, python = dataclasses + DB-API",
 		},
 		"ddl": map[string]any{
 			"type":        "string",
 			"description": "CREATE TABLE statements (plus optional CREATE UNIQUE INDEX, ALTER TABLE ... ADD PRIMARY KEY/UNIQUE, COMMENT ON)",
 		},
 		"package": map[string]any{
-			"type": "string", "description": "namespace (C#), package (Kotlin) or namespace (C++); ignored for Rust",
+			"type": "string", "description": "namespace (C#), package (Kotlin) or namespace (C++); ignored for Rust and Python",
 		},
 	},
 	"required": []string{"database", "language", "ddl"},

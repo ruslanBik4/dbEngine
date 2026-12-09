@@ -76,12 +76,13 @@ codegen-example: ## regenerate the generated code of examples/codegen and exampl
 db-up: ## start PostgreSQL in Docker
 	docker compose up -d --wait
 
-languages: ## regenerate, build and run the C#, Rust, Kotlin and C++ examples (needs dotnet, cargo, gradle, SOCI)
+languages: ## regenerate, build and run the C#, Rust, Kotlin, C++ and Python examples (needs dotnet, cargo, gradle, SOCI, python3)
 	cd examples/languages && ./generate.sh
 	cd examples/languages/csharp && dotnet run
 	cd examples/languages/rust && cargo run
 	cd examples/languages/kotlin && gradle --no-daemon run --args="$$PWD/../shop.db"
 	cd examples/languages/cpp && cmake -S . -B build && cmake --build build && ./build/shop ../shop.db
+	cd examples/languages/python && python3 main.py
 
 x402: ## vet and test x402pay and its server (own module)
 	cd x402pay && go vet ./... && go test -race -count=1 ./...

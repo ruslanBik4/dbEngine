@@ -378,7 +378,7 @@ func (col *Column) CheckAttr(colDefine string) (flags []dbEngine.FlagColumn) {
 	}
 
 	colDef, hasDefault := col.Default().(string)
-	if newDef := dbEngine.RegDefault.FindStringSubmatch(strings.ToLower(colDefine)); len(newDef) > 0 && (!hasDefault || strings.ToLower(colDef) != strings.Trim(newDef[1], "'\n")) {
+	if newDef := dbEngine.DefaultOf(strings.ToLower(colDefine)); newDef != "" && (!hasDefault || strings.ToLower(colDef) != strings.Trim(newDef, "'\n")) {
 		flags = append(flags, dbEngine.ChgDefault)
 	}
 

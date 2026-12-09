@@ -25,6 +25,7 @@ import (
 	"github.com/ruslanBik4/dbEngine/generators/cpp"
 	"github.com/ruslanBik4/dbEngine/generators/csharp"
 	"github.com/ruslanBik4/dbEngine/generators/kotlin"
+	"github.com/ruslanBik4/dbEngine/generators/python"
 	"github.com/ruslanBik4/dbEngine/generators/rust"
 	"github.com/ruslanBik4/dbEngine/generators/schema"
 )
@@ -41,9 +42,10 @@ var Languages = map[string]string{
 	"rust":   "sqlx",
 	"kotlin": "Exposed",
 	"cpp":    "SOCI",
+	"python": "DB-API (dataclasses)",
 }
 
-var languageAliases = map[string]string{"c#": "csharp", "cs": "csharp", "rs": "rust", "kt": "kotlin", "c++": "cpp"}
+var languageAliases = map[string]string{"c#": "csharp", "cs": "csharp", "rs": "rust", "kt": "kotlin", "c++": "cpp", "py": "python"}
 
 var defaultPackages = map[string]string{"csharp": "Generated.Data", "kotlin": "generated.db", "cpp": "db"}
 
@@ -145,14 +147,14 @@ func normalizeLanguage(req *Request, driver string) error {
 		lang = alias
 	}
 	if _, ok := Languages[lang]; !ok {
-		return badRequest("language must be one of csharp, rust, kotlin, cpp")
+		return badRequest("language must be one of csharp, rust, kotlin, cpp, python")
 	}
 	if lang == "rust" && driver == schema.Oracle {
-		return badRequest("rust (sqlx) has no Oracle driver: use csharp, kotlin or cpp for oracle")
+		return badRequest("rust (sqlx) has no Oracle driver: use csharp, kotlin, cpp or python for oracle")
 	}
 	req.Language = lang
 
-	if lang == "rust" {
+	if lang == "rust" || lang == "python" {
 		req.Package = ""
 		return nil
 	}
@@ -184,6 +186,8 @@ func Generate(s *schema.Schema, req *Request) (*Response, error) {
 		err = kotlin.Generate(s, kotlin.Options{Dst: dir, Package: req.Package})
 	case "cpp":
 		err = cpp.Generate(s, cpp.Options{Dst: dir, Namespace: schema.Snake(req.Package)})
+	case "python":
+		err = python.Generate(s, python.Options{Dst: dir})
 	default:
 		err = badRequest("unknown language %q", req.Language)
 	}

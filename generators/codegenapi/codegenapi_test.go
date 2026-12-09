@@ -28,7 +28,7 @@ func TestGenerateAll(t *testing.T) {
 		if db == "mariadb" {
 			ddl = DDLs["mysql"]
 		}
-		for _, lang := range []string{"csharp", "rust", "kotlin", "cpp"} {
+		for _, lang := range []string{"csharp", "rust", "kotlin", "cpp", "python"} {
 			if lang == "rust" && db == "oracle" {
 				continue
 			}
@@ -47,7 +47,8 @@ func TestGenerateAll(t *testing.T) {
 				}
 				for _, f := range res.Files {
 					if !strings.Contains(f.Content, "customers") && !strings.Contains(f.Content, "order_items") &&
-						!strings.HasPrefix(f.Path, "dbengine_") && f.Path != "mod.rs" && f.Path != "all_tables.hpp" {
+						!strings.HasPrefix(f.Path, "dbengine_") && f.Path != "mod.rs" && f.Path != "all_tables.hpp" &&
+						f.Path != "_dbengine.py" && f.Path != "__init__.py" {
 						t.Errorf("%s does not mention a table", f.Path)
 					}
 				}

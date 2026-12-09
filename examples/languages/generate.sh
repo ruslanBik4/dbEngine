@@ -16,3 +16,4 @@ gen csharp csharp/Data Shop.Data
 gen rust rust/src/db db
 gen kotlin kotlin/src/main/kotlin/shop/db shop.db
 gen cpp cpp/db shop
+gen python python/shop_db shop_db

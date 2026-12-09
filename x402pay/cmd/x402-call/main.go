@@ -22,6 +22,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"time"
 
 	x402 "github.com/x402-foundation/x402/go/v2"
@@ -31,6 +32,8 @@ import (
 
 	"github.com/ruslanBik4/dbEngine/generators/codegenapi"
 )
+
+var regKey = regexp.MustCompile(`^(0x)?[0-9a-fA-F]{64}$`)
 
 func main() {
 	url := flag.String("url", "", "x402 endpoint to call (POST)")
@@ -59,6 +62,9 @@ func run(url, bodyFile string) error {
 		return err
 	}
 
+	if !regKey.MatchString(key) {
+		return fmt.Errorf("BUYER_PRIVATE_KEY must be the wallet's private key: 0x and 64 hex digits (got %d characters)", len(key))
+	}
 	signer, err := evmsigners.NewClientSignerFromPrivateKey(key)
 	if err != nil {
 		return fmt.Errorf("private key: %w", err)

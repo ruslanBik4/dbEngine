@@ -11,6 +11,9 @@ Turn it on by pointing `CfgDB.PathCfg` at the folder:
 cfg := dbEngine.CfgDB{Url: url, GetSchema: &struct{}{}, PathCfg: new("cfg/DB")}
 ```
 
+No files yet? `design2ddl -migrations cfg/DB design.dbml` writes them from a DBML, Mermaid, Prisma
+or D2 design: see [From a design](design-import.md).
+
 ## Folder layout and order
 
 ```

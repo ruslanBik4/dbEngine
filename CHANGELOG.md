@@ -6,6 +6,41 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added: database designs to DDL
+
+- `generators/design` and `cmd/design2ddl` read a database design written in DBML (dbdiagram.io,
+  dbdocs, ChartDB), Mermaid `erDiagram` (also from a Markdown file), Prisma schema or D2 `sql_table`
+  shapes, and write the `CREATE TABLE` DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle with each
+  database's types: serial/`AUTO_INCREMENT`/rowid/identity columns, enums as `CREATE TYPE`, `ENUM`
+  or `CHECK`, arrays, defaults, comments, unique keys, indexes and foreign keys in dependency order (cycles closed with
+  `ALTER TABLE`). `-migrations cfg/DB` writes PostgreSQL files for dbEngine
+  migrations, so `generate_db` can create the database and write the code. Many-to-many references
+  become junction tables; Mermaid foreign keys are found from the relationships. Checked on live
+  PostgreSQL 16, MySQL 8.4, MariaDB 11.8, SQLite and Oracle 23ai. Guide: `docs/design-import.md`.
+
+### Fixed: migrations
+
+- A column written as `DEFAULT 1 NOT NULL` (the order `pg_dump` uses) made the migration run
+  `SET DEFAULT 1 NOT NULL` on every start and fail; a function default such as `now()` or
+  `gen_random_uuid()` lost its brackets. New `dbEngine.DefaultOf` reads the default up to the next
+  constraint.
+- Tables and columns named with a reserved word (`user`, `order`) or in mixed case were altered
+  without quotes. New `dbEngine.QuoteName`; `COMMENT ON TABLE "name"` is recognised too.
+
+### Docs
+
+- README: dbEngine is presented as database-first, not an ORM, with what the generated code uses
+  on each database; new "For AI agents" section.
+- `AGENTS.md` (project map, commands, rules and open tasks for coding agents) and `llms.txt`.
+
+### Added: Python code generation
+
+- `generate_db -lang python` (and `"language": "python"` in the code generation API) writes a Python
+  package: a `@dataclass` and a repository per table (`select_all`, `select`, `find`, `insert`, `update`,
+  `upsert`, `delete`) with plain SQL over a DB-API 2.0 connection: psycopg 3, PyMySQL, sqlite3 or
+  python-oracledb. Checked against PostgreSQL, MySQL, MariaDB, SQLite and Oracle; the code passes
+  `mypy --strict` and `ruff`. Example in `examples/languages/python`.
+
 ### Added: paid code generation API (x402)
 
 - `generators/codegenapi`: the C#, Rust, Kotlin and C++ generators as an HTTP API core without a

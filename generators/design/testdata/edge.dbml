@@ -1,0 +1,70 @@
+Project edge { database_type: 'MySQL' }
+
+TablePartial audited {
+  created_at datetime [not null, default: `now()`]
+  created_by int [ref: > public.user.id]
+}
+
+// reserved words, a cycle and a self reference
+Table public.user {
+  id int [pk, increment]
+  order varchar(20) [note: "a reserved word"]
+  "group" text [default: 'all']
+  manager_id int [ref: > user.id]
+  team_id int
+  uid uuid [default: `gen_random_uuid()`]
+  born date [default: `current_date`]
+  ratio float [default: -1.5]
+  ~audited
+}
+
+Table team {
+  id int [pk, increment]
+  lead_id int
+  name varchar(80) [not null]
+  a_rather_long_column_name_to_test_generated_index_names_x int
+  indexes {
+    (name, a_rather_long_column_name_to_test_generated_index_names_x)
+    name [unique]
+  }
+}
+
+Ref: user.team_id > team.id [delete: set null]
+Ref: team.lead_id - user.id
+Ref: team.id < membership.team_id [delete: cascade, update: cascade]
+
+Table membership {
+  team_id int [not null]
+  user_id int [not null, ref: > user.id]
+  role varchar(10) [default: 'member']
+  Note {
+    'Who is in which team'
+  }
+  indexes {
+    (team_id, user_id) [pk]
+  }
+}
+
+Table parcel {
+  code char(8) [pk]
+  depot varchar(10)
+  shelf int
+  weight decimal
+}
+
+Table scan {
+  id bigint [pk, increment]
+  parcel_code char(8) [not null]
+  depot varchar(10)
+  shelf int
+}
+Ref: scan.(depot, shelf) > bin.(depot, shelf)
+Ref: scan.parcel_code > parcel.code
+
+Table bin {
+  depot varchar(10)
+  shelf int
+  indexes {
+    (depot, shelf) [pk]
+  }
+}

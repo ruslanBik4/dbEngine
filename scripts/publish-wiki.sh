@@ -24,6 +24,7 @@ pages=(
   "query-builder.md:Query-Builder"
   "code-generation.md:Code-Generation"
   "other-languages.md:Other-Languages"
+  "design-import.md:From-a-Design"
   "x402-service.md:Paid-Codegen-API"
   "configuration.md:Configuration"
   "importing-data.md:Importing-Data"

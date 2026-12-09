@@ -1,0 +1,51 @@
+---
+title: Shop
+---
+erDiagram
+%% Online shop
+    USERS ||--o{ ORDERS: places
+    ORDERS ||--|{ ORDER_ITEMS: contains
+    PRODUCTS ||--o{ ORDER_ITEMS: "sold as"
+    CATEGORIES |o--o{ PRODUCTS: groups
+    PRODUCTS }o--o{ TAGS: "tagged with"
+    USERS ||--|| PROFILES: has
+
+    USERS {
+        int id PK
+        varchar(255) email UK "login"
+        string name
+        boolean is_admin
+        timestamptz created_at
+    }
+    CATEGORIES {
+        int id PK
+        string title UK
+    }
+    PRODUCTS {
+bigint id PK
+varchar(32) sku UK
+string title
+decimal(10, 2) price
+int category_id FK
+}
+ORDERS {
+bigint id PK
+int user_id FK
+string status
+decimal(12, 2) total
+datetime created_at
+ }
+ORDER_ITEMS {
+bigint order_id PK, FK
+bigint product_id PK, FK
+smallint qty
+decimal(10, 2) price
+}
+TAGS {
+int id PK
+string name UK
+}
+PROFILES {
+int id PK
+string bio "about me"
+ }

@@ -1,0 +1,28 @@
+# dbEngine
+
+> Database-first toolkit for Go, not an ORM. dbEngine reads a real PostgreSQL, MySQL/MariaDB, SQLite or Oracle database (or only its CREATE TABLE statements) and provides a schema-checked SQL builder, declarative migrations from plain DDL files (PostgreSQL), and code generators that write data access code in Go, C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (dataclasses + DB-API), each using the database's own types and SQL.
+
+Module: `github.com/ruslanBik4/dbEngine` (Go 1.27+). Generators CLI: `go run github.com/ruslanBik4/dbEngine/cmd/generate_db -lang go|csharp|rust|kotlin|cpp|python`. Design import: `go run github.com/ruslanBik4/dbEngine/cmd/design2ddl -driver postgres|mysql|sqlite|oracle design.dbml` (DBML, Mermaid erDiagram, Prisma, D2) prints CREATE TABLE DDL for that database. Hosted generation API, paid per call with x402 (USDC): `POST https://gomc.dev/api/codegen/v1/generate`.
+
+## Docs
+
+- [README](https://github.com/ruslanBik4/dbEngine/blob/master/README.md): overview, quick start, why it is not an ORM
+- [Getting started](https://github.com/ruslanBik4/dbEngine/blob/master/docs/getting-started.md): install, connect, first queries
+- [Databases](https://github.com/ruslanBik4/dbEngine/blob/master/docs/databases.md): URLs, SQL dialects, type mapping, limits per database
+- [Query builder](https://github.com/ruslanBik4/dbEngine/blob/master/docs/query-builder.md): table methods, options, operators
+- [Migrations](https://github.com/ruslanBik4/dbEngine/blob/master/docs/migrations.md): DDL folder layout and what is altered automatically
+- [Code generation](https://github.com/ruslanBik4/dbEngine/blob/master/docs/code-generation.md): Go code from the database
+- [Other languages](https://github.com/ruslanBik4/dbEngine/blob/master/docs/other-languages.md): C#, Rust, Kotlin, C++, Python code, types per language
+- [From a design](https://github.com/ruslanBik4/dbEngine/blob/master/docs/design-import.md): DBML, Mermaid erDiagram, Prisma schema, D2 sql_table to CREATE TABLE DDL per database, type mapping
+- [Paid codegen API](https://github.com/ruslanBik4/dbEngine/blob/master/docs/x402-service.md): the generators as an x402 HTTP API, deploy and listing
+
+## For agents
+
+- [AGENTS.md](https://github.com/ruslanBik4/dbEngine/blob/master/AGENTS.md): project map, build and test commands, rules, open tasks
+- [OpenAPI of the hosted API](https://gomc.dev/openapi.json)
+- [API reference](https://pkg.go.dev/github.com/ruslanBik4/dbEngine/dbEngine)
+
+## Optional
+
+- [Examples](https://github.com/ruslanBik4/dbEngine/tree/master/examples): runnable programs, one per database and per generated language
+- [CHANGELOG](https://github.com/ruslanBik4/dbEngine/blob/master/CHANGELOG.md)

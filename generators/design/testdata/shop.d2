@@ -1,0 +1,38 @@
+# Shop
+direction: right
+
+shop: {
+  users: {
+    shape: sql_table
+    id: int {constraint: primary_key}
+    email: varchar(255) {constraint: unique}
+    name: varchar(100)
+    created_at: timestamp with time zone
+  }
+  products: {
+    shape: sql_table
+    id: bigint {constraint: primary_key}
+    sku: varchar(32) {constraint: unique}
+    title: text
+    price: decimal(10,2)
+  }
+  orders: {
+    shape: sql_table
+    id: bigint {constraint: primary_key}
+    user_id: int {constraint: foreign_key}
+    total: decimal(12,2)
+    created_at: timestamp
+  }
+  order_items: {
+    shape: sql_table
+    order_id: bigint {constraint: [primary_key; foreign_key]}
+    product_id: bigint {constraint: [primary_key; foreign_key]}
+    qty: smallint
+  }
+
+  orders.user_id -> users.id
+  order_items.order_id -> orders.id: belongs to {style.stroke-dash: 3}
+  order_items.product_id -> products.id
+}
+
+legend: Shop schema {shape: text}
