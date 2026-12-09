@@ -8,7 +8,7 @@ require (
 	github.com/coinbase/cdp-sdk/go v0.0.0-20261202183353-2e37a72d1126
 	github.com/ethereum/go-ethereum v1.17.11
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/ruslanBik4/dbEngine v1.2.22
+	github.com/ruslanBik4/dbEngine v1.2.25
 	github.com/valyala/fasthttp v1.81.0
 	github.com/x402-foundation/x402/go/v2 v2.33.0
 )

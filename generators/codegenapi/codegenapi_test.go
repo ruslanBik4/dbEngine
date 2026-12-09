@@ -131,8 +131,11 @@ func TestDocs(t *testing.T) {
 	}
 	preview := paths["/api/codegen/v1/preview"].(map[string]any)["post"].(map[string]any)
 	schema := preview["requestBody"].(map[string]any)["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
-	if got := schema["required"].([]string); len(got) != 2 {
-		t.Errorf("preview requires %v", got)
+	if got := schema["anyOf"].([]any); len(got) != 2 {
+		t.Errorf("preview needs ddl or design: %v", got)
+	}
+	if _, ok := schema["properties"].(map[string]any)["language"]; ok {
+		t.Error("preview takes no language")
 	}
 	wk := WellKnown("https://example.com/", "/api/codegen")
 	if got := wk["resources"].([]string); got[0] != "https://example.com/api/codegen/v1/generate" {
@@ -141,5 +144,71 @@ func TestDocs(t *testing.T) {
 	info := Info("", Payment{Free: true})
 	if info["payment"].(map[string]any)["protocol"] != "none (development mode)" {
 		t.Errorf("free info: %v", info["payment"])
+	}
+}
+
+func TestDesign(t *testing.T) {
+	dbml := ExampleDesignRequest["design"].(string)
+	mermaid := "erDiagram\n  USERS ||--o{ ORDERS : places\n  USERS {\n    int id PK\n  }\n  ORDERS {\n    int id PK\n  }"
+
+	for _, tc := range []struct {
+		req      Request
+		database string
+		format   string
+		ddl      string
+	}{
+		{Request{Design: dbml, Language: "python"}, "postgres", "dbml", "id serial PRIMARY KEY"},
+		{Request{Design: dbml, Language: "csharp", Database: "mysql"}, "mysql", "dbml", "AUTO_INCREMENT"},
+		{Request{Design: mermaid, Language: "kotlin", Database: "oracle"}, "oracle", "mermaid", "AS IDENTITY"},
+		{Request{Design: mermaid, Format: "mmd", Language: "rust"}, "postgres", "mermaid", "user_id integer NOT NULL"},
+	} {
+		req := tc.req
+		s, err := Limits{}.Parse(&req, true)
+		if err != nil {
+			t.Fatalf("%+v: %v", tc.req, err)
+		}
+		if req.Database != tc.database || req.Format != tc.format || !strings.Contains(req.DDL, tc.ddl) {
+			t.Errorf("database %q format %q, ddl:\n%s", req.Database, req.Format, req.DDL)
+		}
+		res, err := Generate(s, &req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.DDL != req.DDL || len(res.Files) == 0 || len(res.Tables) != 2 {
+			t.Errorf("response: ddl %q, %d files, tables %v", res.DDL, len(res.Files), res.Tables)
+		}
+		p := PreviewOf(s, &req)
+		if p.DDL != req.DDL || p.Format != tc.format || len(p.Tables) != 2 {
+			t.Errorf("preview %+v", p)
+		}
+	}
+
+	// generated from DDL: no ddl in the answers
+	req := &Request{Database: "sqlite", Language: "python", DDL: DDLs["sqlite"]}
+	s, err := Limits{}.Parse(req, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, _ := Generate(s, req); res.DDL != "" {
+		t.Error("a ddl request must not echo the ddl")
+	}
+
+	for _, tc := range []struct {
+		req Request
+		err string
+	}{
+		{Request{Design: dbml, DDL: "CREATE TABLE a (id int)", Language: "python"}, "either ddl or design"},
+		{Request{Design: dbml, Format: "xml", Language: "python"}, "format must be"},
+		{Request{Design: "just text", Language: "python"}, "cannot tell the format"},
+		{Request{Design: "Table a {\n id int [ref: > b.id]\n}", Language: "python"}, "design (dbml)"},
+		{Request{Design: dbml, Database: "db2", Language: "python"}, "database must be"},
+		{Request{Design: strings.Repeat("x", 300<<10), Language: "python"}, "longer than"},
+		{Request{Database: "postgres", Language: "python"}, "or a design"},
+	} {
+		req := tc.req
+		_, err := Limits{}.Parse(&req, true)
+		if err == nil || !IsBadRequest(err) || !strings.Contains(err.Error(), tc.err) {
+			t.Errorf("%q: %v, want a bad request with %q", tc.req.Design, err, tc.err)
+		}
 	}
 }

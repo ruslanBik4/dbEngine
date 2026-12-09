@@ -88,6 +88,17 @@ func TestFreeMode(t *testing.T) {
 		t.Errorf("rust+oracle: %d %v", status, res)
 	}
 
+	design := "erDiagram\n  USERS ||--o{ ORDERS : places\n  USERS {\n    int id PK\n  }\n  ORDERS {\n    int id PK\n  }"
+	status, res = post(t, srv.URL+"/v1/generate", map[string]string{"database": "mysql", "language": "python", "design": design})
+	if status != http.StatusOK || !strings.Contains(res["ddl"].(string), "AUTO_INCREMENT") || len(res["files"].([]any)) == 0 {
+		t.Fatalf("generate from a design: %d %v", status, res)
+	}
+	status, res = post(t, srv.URL+"/v1/preview", map[string]string{"design": design})
+	if status != http.StatusOK || res["format"] != "mermaid" || res["database"] != "postgres" ||
+		!strings.Contains(res["ddl"].(string), "user_id integer NOT NULL") {
+		t.Fatalf("preview of a design: %d %v", status, res)
+	}
+
 	for _, path := range []string{"/", "/healthz", "/openapi.json"} {
 		resp, err := http.Get(srv.URL + path)
 		if err != nil {

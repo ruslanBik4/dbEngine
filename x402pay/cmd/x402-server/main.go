@@ -169,7 +169,7 @@ func (s *service) preview(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, codegenapi.Preview(sch, req.Database))
+	writeJSON(w, http.StatusOK, codegenapi.PreviewOf(sch, &req))
 }
 
 func (s *service) generate(w http.ResponseWriter, r *http.Request) {
@@ -187,8 +187,8 @@ func (s *service) generate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.log.Info("generated", "language", req.Language, "database", req.Database, "tables", len(res.Tables),
-		"files", len(res.Files))
+	s.log.Info("generated", "language", req.Language, "database", req.Database, "design", req.Format,
+		"tables", len(res.Tables), "files", len(res.Files))
 	writeJSON(w, http.StatusOK, res)
 }
 

@@ -3,9 +3,11 @@
 // license that can be found in the LICENSE file.
 
 // Package codegenapi is the core of the code generation API: it validates a
-// request (SQL dialect, target language, CREATE TABLE statements), reads the
-// tables from the DDL with schema.FromDDL and runs the C#, Rust, Kotlin or C++
-// generator, returning the files in memory. It also describes the API (JSON
+// request (SQL dialect, target language, CREATE TABLE statements or a database
+// design in DBML, Mermaid erDiagram, Prisma or D2), reads the tables with
+// schema.FromDDL and runs the C#, Rust, Kotlin, C++ or Python generator,
+// returning the files in memory. A design is first turned into the DDL of the
+// database with generators/design. It also describes the API (JSON
 // Schemas, examples, OpenAPI document) for marketplaces and agents.
 //
 // It knows nothing about HTTP frameworks or payments: x402pay/cmd/x402-server
@@ -24,6 +26,7 @@ import (
 
 	"github.com/ruslanBik4/dbEngine/generators/cpp"
 	"github.com/ruslanBik4/dbEngine/generators/csharp"
+	"github.com/ruslanBik4/dbEngine/generators/design"
 	"github.com/ruslanBik4/dbEngine/generators/kotlin"
 	"github.com/ruslanBik4/dbEngine/generators/python"
 	"github.com/ruslanBik4/dbEngine/generators/rust"
@@ -51,13 +54,20 @@ var defaultPackages = map[string]string{"csharp": "Generated.Data", "kotlin": "g
 
 var regPackage = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}(\.[A-Za-z_][A-Za-z0-9_]{0,63}){0,7}$`)
 
-// Request is the body of the generate and preview endpoints.
+// Request is the body of the generate and preview endpoints. It carries either
+// DDL or a Design; with a design Database may be empty: then it is the database
+// the design names (DBML Project database_type, Prisma datasource), else postgres.
 type Request struct {
 	Database string `json:"database"`
 	Language string `json:"language,omitempty"`
-	DDL      string `json:"ddl"`
+	DDL      string `json:"ddl,omitempty"`
+	Design   string `json:"design,omitempty"`
+	Format   string `json:"format,omitempty"` // of the design: dbml, mermaid, prisma, d2; found from the text when empty
 	Package  string `json:"package,omitempty"`
 }
+
+// Formats of designs.
+var Formats = []string{design.DBML, design.Mermaid, design.Prisma, design.D2}
 
 // File is one generated file.
 type File struct {
@@ -73,6 +83,7 @@ type Response struct {
 	Package  string   `json:"package,omitempty"`
 	Tables   []string `json:"tables"`
 	Files    []File   `json:"files"`
+	DDL      string   `json:"ddl,omitempty"` // the CREATE TABLE statements made from the design
 }
 
 // BadRequestError is an input error: answer it with 400, so a paid request is not charged.
@@ -110,6 +121,17 @@ func (l Limits) Parse(req *Request, needLanguage bool) (*schema.Schema, error) {
 		l.MaxTables = DefaultLimits.MaxTables
 	}
 
+	var model *design.Model
+	if strings.TrimSpace(req.Design) != "" {
+		if strings.TrimSpace(req.DDL) != "" {
+			return nil, badRequest("send either ddl or design, not both")
+		}
+		var err error
+		if model, err = l.parseDesign(req); err != nil {
+			return nil, err
+		}
+	}
+
 	db := strings.ToLower(strings.TrimSpace(req.Database))
 	driver, ok := Databases[db]
 	if !ok {
@@ -123,11 +145,19 @@ func (l Limits) Parse(req *Request, needLanguage bool) (*schema.Schema, error) {
 		}
 	}
 
-	if strings.TrimSpace(req.DDL) == "" {
-		return nil, badRequest("ddl is empty: send CREATE TABLE statements")
-	}
-	if len(req.DDL) > l.MaxDDLBytes {
-		return nil, badRequest("ddl is longer than %d bytes", l.MaxDDLBytes)
+	if model != nil {
+		ddl, err := model.DDL(driver)
+		if err != nil {
+			return nil, badRequest("design: %v", err)
+		}
+		req.DDL = ddl
+	} else {
+		if strings.TrimSpace(req.DDL) == "" {
+			return nil, badRequest("ddl is empty: send CREATE TABLE statements, or a design in dbml, mermaid, prisma or d2")
+		}
+		if len(req.DDL) > l.MaxDDLBytes {
+			return nil, badRequest("ddl is longer than %d bytes", l.MaxDDLBytes)
+		}
 	}
 
 	s, err := schema.FromDDL(req.DDL, driver, "db")
@@ -139,6 +169,43 @@ func (l Limits) Parse(req *Request, needLanguage bool) (*schema.Schema, error) {
 	}
 
 	return s, nil
+}
+
+// parseDesign reads req.Design, normalizes req.Format and fills an empty
+// req.Database with the database the design names, else postgres.
+func (l Limits) parseDesign(req *Request) (*design.Model, error) {
+	if len(req.Design) > l.MaxDDLBytes {
+		return nil, badRequest("design is longer than %d bytes", l.MaxDDLBytes)
+	}
+	format := strings.ToLower(strings.TrimSpace(req.Format))
+	switch format {
+	case "":
+		if format = design.Detect("", req.Design); format == "" {
+			return nil, badRequest("cannot tell the format of the design: set format to dbml, mermaid, prisma or d2")
+		}
+	case "mmd", "erdiagram":
+		format = design.Mermaid
+	case design.DBML, design.Mermaid, design.Prisma, design.D2:
+	default:
+		return nil, badRequest("format must be one of dbml, mermaid, prisma, d2")
+	}
+	req.Format = format
+
+	m, err := design.Parse(format, req.Design)
+	if err != nil {
+		return nil, badRequest("design (%s): %v", format, err)
+	}
+	if len(m.Tables) > l.MaxTables {
+		return nil, badRequest("design declares %d tables, the limit is %d", len(m.Tables), l.MaxTables)
+	}
+	if strings.TrimSpace(req.Database) == "" {
+		req.Database = design.Driver(m.Database)
+		if req.Database == "" {
+			req.Database = schema.Postgres
+		}
+	}
+
+	return m, nil
 }
 
 func normalizeLanguage(req *Request, driver string) error {
@@ -200,6 +267,9 @@ func Generate(s *schema.Schema, req *Request) (*Response, error) {
 
 	res := &Response{Language: req.Language, Library: Languages[req.Language], Database: req.Database,
 		Package: req.Package, Tables: make([]string, 0, len(s.Tables)), Files: []File{}}
+	if req.Design != "" {
+		res.DDL = req.DDL
+	}
 	for _, t := range s.Tables {
 		res.Tables = append(res.Tables, t.Name)
 	}
@@ -251,7 +321,20 @@ type PreviewTable struct {
 // PreviewResponse is the answer of the preview endpoint.
 type PreviewResponse struct {
 	Database string         `json:"database"`
+	Format   string         `json:"format,omitempty"` // of the design
+	DDL      string         `json:"ddl,omitempty"`    // the CREATE TABLE statements made from the design
 	Tables   []PreviewTable `json:"tables"`
+}
+
+// PreviewOf describes the tables of a request that has passed Parse; for a
+// design it also returns the DDL made from it.
+func PreviewOf(s *schema.Schema, req *Request) *PreviewResponse {
+	res := Preview(s, req.Database)
+	if req.Design != "" {
+		res.Format, res.DDL = req.Format, req.DDL
+	}
+
+	return res
 }
 
 // Preview describes the tables read from the DDL.

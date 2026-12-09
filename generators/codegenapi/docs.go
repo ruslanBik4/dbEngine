@@ -10,7 +10,9 @@ import "strings"
 const (
 	Name        = "dbEngine codegen"
 	Description = "Generates typed models and data-access code (C# Dapper, Rust sqlx, Kotlin Exposed, C++ SOCI, " +
-		"Python dataclasses + DB-API) from SQL CREATE TABLE statements for PostgreSQL, MySQL, MariaDB, SQLite and Oracle."
+		"Python dataclasses + DB-API) for PostgreSQL, MySQL, MariaDB, SQLite and Oracle from SQL CREATE TABLE " +
+		"statements or from a database design in DBML (dbdiagram.io), Mermaid erDiagram, Prisma schema or D2; " +
+		"a design also gets the CREATE TABLE DDL for the chosen database."
 	Source = "https://github.com/ruslanBik4/dbEngine"
 )
 
@@ -23,7 +25,17 @@ const (
 )
 
 // Tags of the service.
-var Tags = []string{"code-generation", "sql", "database", "orm", "developer-tools", "csharp", "rust", "kotlin", "cpp", "python"}
+var Tags = []string{"code-generation", "sql", "database", "orm", "developer-tools", "csharp", "rust", "kotlin", "cpp", "python",
+	"dbml", "mermaid", "prisma", "d2", "schema-design", "ddl"}
+
+// ExampleDesignRequest is a request with a design instead of DDL.
+var ExampleDesignRequest = map[string]any{
+	"language": "python",
+	"format":   "dbml",
+	"design": "Project shop { database_type: 'PostgreSQL' }\n" +
+		"Table customers {\n  id int [pk, increment]\n  email varchar(120) [not null, unique]\n}\n" +
+		"Table orders {\n  id bigint [pk, increment]\n  customer_id int [not null, ref: > customers.id]\n  total decimal(10,2)\n}",
+}
 
 // ExampleRequest is a request body for docs and discovery metadata.
 var ExampleRequest = map[string]any{
@@ -51,8 +63,10 @@ var PreviewSchema = map[string]any{
 	"properties": map[string]any{
 		"database": RequestSchema["properties"].(map[string]any)["database"],
 		"ddl":      RequestSchema["properties"].(map[string]any)["ddl"],
+		"design":   RequestSchema["properties"].(map[string]any)["design"],
+		"format":   RequestSchema["properties"].(map[string]any)["format"],
 	},
-	"required": []string{"database", "ddl"},
+	"anyOf": RequestSchema["anyOf"],
 }
 
 // RequestSchema is the JSON Schema of Request.
@@ -61,7 +75,8 @@ var RequestSchema = map[string]any{
 	"properties": map[string]any{
 		"database": map[string]any{
 			"type": "string", "enum": []string{"postgres", "mysql", "mariadb", "sqlite", "oracle"},
-			"description": "SQL dialect of the DDL and of the SQL in the generated code",
+			"description": "SQL dialect of the DDL and of the SQL in the generated code; required with ddl. " +
+				"With a design it defaults to the database the design names, else postgres",
 		},
 		"language": map[string]any{
 			"type": "string", "enum": []string{"csharp", "rust", "kotlin", "cpp", "python"},
@@ -71,11 +86,22 @@ var RequestSchema = map[string]any{
 			"type":        "string",
 			"description": "CREATE TABLE statements (plus optional CREATE UNIQUE INDEX, ALTER TABLE ... ADD PRIMARY KEY/UNIQUE, COMMENT ON)",
 		},
+		"design": map[string]any{
+			"type": "string",
+			"description": "instead of ddl: a database design in DBML (dbdiagram.io), Mermaid erDiagram (a Markdown file " +
+				"with a mermaid block works), Prisma schema or D2 sql_table shapes; it is turned into CREATE TABLE " +
+				"statements for the database, returned as ddl",
+		},
+		"format": map[string]any{
+			"type": "string", "enum": []string{"dbml", "mermaid", "prisma", "d2"},
+			"description": "format of the design; found from the text when omitted",
+		},
 		"package": map[string]any{
 			"type": "string", "description": "namespace (C#), package (Kotlin) or namespace (C++); ignored for Rust and Python",
 		},
 	},
-	"required": []string{"database", "language", "ddl"},
+	"required": []string{"language"},
+	"anyOf":    []any{map[string]any{"required": []string{"database", "ddl"}}, map[string]any{"required": []string{"design"}}},
 }
 
 // ResponseSchema is the JSON Schema of Response.
@@ -87,6 +113,7 @@ var ResponseSchema = map[string]any{
 		"database": map[string]any{"type": "string"},
 		"package":  map[string]any{"type": "string"},
 		"tables":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		"ddl":      map[string]any{"type": "string", "description": "CREATE TABLE statements made from the design"},
 		"files": map[string]any{"type": "array", "items": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -121,12 +148,15 @@ func Info(base string, pay Payment) map[string]any {
 		"payment":     payment,
 		"languages":   Languages,
 		"databases":   []string{"postgres", "mysql", "mariadb", "sqlite", "oracle"},
+		"designs":     Formats,
 		"endpoints": []map[string]string{
-			{"method": "POST", "path": base + GeneratePath, "paid": "yes", "description": "generate code from DDL"},
-			{"method": "POST", "path": base + PreviewPath, "paid": "no", "description": "tables, columns and keys read from DDL"},
+			{"method": "POST", "path": base + GeneratePath, "paid": "yes", "description": "generate code from DDL or a design"},
+			{"method": "POST", "path": base + PreviewPath, "paid": "no",
+				"description": "tables, columns and keys read from DDL; a design also gets its CREATE TABLE DDL"},
 			{"method": "GET", "path": base + OpenAPIPath, "paid": "no", "description": "OpenAPI 3.1 description"},
 		},
-		"example": ExampleRequest,
+		"example":       ExampleRequest,
+		"exampleDesign": ExampleDesignRequest,
 	}
 }
 
@@ -157,7 +187,7 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 		"servers": []map[string]any{{"url": server}},
 		"paths": map[string]any{
 			base + GeneratePath: map[string]any{"post": map[string]any{
-				"operationId": "generate", "summary": "Generate models and data-access code from DDL",
+				"operationId": "generate", "summary": "Generate models and data-access code from DDL or a DBML, Mermaid, Prisma or D2 design",
 				"x-payment-info": PaymentInfo(pay),
 				"security":       []any{},
 				"requestBody":    body,
@@ -169,7 +199,7 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 				},
 			}},
 			base + PreviewPath: map[string]any{"post": map[string]any{
-				"operationId": "preview", "summary": "Tables, columns and keys read from DDL (free)",
+				"operationId": "preview", "summary": "Tables, columns and keys read from DDL; DDL made from a design (free)",
 				"security":    []any{},
 				"requestBody": previewBody,
 				"responses":   map[string]any{"200": map[string]any{"description": "tables"}, "400": errResp},

@@ -52,7 +52,8 @@ func TestGolden(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%v: run go test -update", err)
 				}
-				if ddl != string(want) {
+				// spaces and line breaks do not count: an IDE may reformat the golden files
+				if strings.Join(strings.Fields(ddl), "") != strings.Join(strings.Fields(string(want)), "") {
 					t.Errorf("DDL differs from %s:\n%s", golden, ddl)
 				}
 

@@ -2,7 +2,7 @@
 
 > Database-first toolkit for Go, not an ORM. dbEngine reads a real PostgreSQL, MySQL/MariaDB, SQLite or Oracle database (or only its CREATE TABLE statements) and provides a schema-checked SQL builder, declarative migrations from plain DDL files (PostgreSQL), and code generators that write data access code in Go, C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (dataclasses + DB-API), each using the database's own types and SQL.
 
-Module: `github.com/ruslanBik4/dbEngine` (Go 1.27+). Generators CLI: `go run github.com/ruslanBik4/dbEngine/cmd/generate_db -lang go|csharp|rust|kotlin|cpp|python`. Design import: `go run github.com/ruslanBik4/dbEngine/cmd/design2ddl -driver postgres|mysql|sqlite|oracle design.dbml` (DBML, Mermaid erDiagram, Prisma, D2) prints CREATE TABLE DDL for that database. Hosted generation API, paid per call with x402 (USDC): `POST https://gomc.dev/api/codegen/v1/generate`.
+Module: `github.com/ruslanBik4/dbEngine` (Go 1.27+). Generators CLI: `go run github.com/ruslanBik4/dbEngine/cmd/generate_db -lang go|csharp|rust|kotlin|cpp|python`. Design import: `go run github.com/ruslanBik4/dbEngine/cmd/design2ddl -driver postgres|mysql|sqlite|oracle design.dbml` (DBML, Mermaid erDiagram, Prisma, D2) prints CREATE TABLE DDL for that database. Hosted generation API, paid per call with x402 (USDC): `POST https://gomc.dev/api/codegen/v1/generate` with `ddl` (CREATE TABLE) or `design` (DBML, Mermaid erDiagram, Prisma, D2); `/v1/preview` is free and returns the DDL made from a design.
 
 ## Docs
 

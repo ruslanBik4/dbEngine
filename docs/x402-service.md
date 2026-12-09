@@ -1,7 +1,8 @@
 # Paid code generation API (x402)
 
 The dbEngine generators as a paid HTTP API. A client — usually an
-AI agent — posts SQL `CREATE TABLE` statements and gets back models and data-access code for
+AI agent — posts SQL `CREATE TABLE` statements, or a database design in DBML, Mermaid erDiagram,
+Prisma or D2, and gets back models and data-access code for
 C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (dataclasses + DB-API). No database is needed: the DDL
 is
 read by `schema.FromDDL`, which gives the same tables, types and keys as reading a live
@@ -21,13 +22,13 @@ Three pieces, so the API can run on its own or inside an existing server:
 
 ## Endpoints
 
-| Method | Path            | Paid                              | What it does                                      |
-|--------|-----------------|-----------------------------------|---------------------------------------------------|
-| `POST` | `/v1/generate`  | yes (`X402_PRICE`, default $0.01) | generated files as JSON                           |
-| `POST` | `/v1/preview`   | no                                | tables, columns, types and keys read from the DDL |
-| `GET`  | `/`             | no                                | service description, price, network, wallet       |
-| `GET`  | `/openapi.json` | no                                | OpenAPI 3.1 description                           |
-| `GET`  | `/healthz`      | no                                | health check                                      |
+| Method | Path            | Paid                              | What it does                                                                  |
+|--------|-----------------|-----------------------------------|-------------------------------------------------------------------------------|
+| `POST` | `/v1/generate`  | yes (`X402_PRICE`, default $0.01) | generated files as JSON (and the DDL of a design)                             |
+| `POST` | `/v1/preview`   | no                                | tables, columns, types and keys read from the DDL; the DDL made from a design |
+| `GET`  | `/`             | no                                | service description, price, network, wallet                                   |
+| `GET`  | `/openapi.json` | no                                | OpenAPI 3.1 description                                                       |
+| `GET`  | `/healthz`      | no                                | health check                                                                  |
 
 Request (both POST endpoints; `language` and `package` only for `/v1/generate`):
 
@@ -59,6 +60,31 @@ Response:
   "files": [{"path": "Customers.cs", "content": "..."}]
 }
 ```
+
+### A design instead of DDL
+
+Send `design` (and optionally `format`) in place of `ddl`. The design is turned into the
+`CREATE TABLE` statements of the database with [`generators/design`](design-import.md) — the
+same as `design2ddl` — and the answer carries them as `ddl`, next to the files:
+
+```json
+{
+  "language": "python",
+  "format": "dbml",
+  "design": "Project shop { database_type: 'PostgreSQL' }\nTable customers {\n  id int [pk, increment]\n  email varchar(120) [not null, unique]\n}\nTable orders {\n  id bigint [pk, increment]\n  customer_id int [not null, ref: > customers.id]\n}"
+}
+```
+
+- `design`: DBML (dbdiagram.io), Mermaid `erDiagram` (a Markdown text with a ```` ```mermaid ````
+  block works), Prisma schema or D2 `sql_table` shapes; at most `X402_MAX_DDL_BYTES`.
+- `format`: `dbml`, `mermaid`, `prisma` or `d2`; found from the text when omitted.
+- `database`: optional here. Without it, the database the design names (DBML `database_type`,
+  Prisma `provider`), else `postgres`. With it, the same design gives MySQL, SQLite or Oracle DDL.
+- Send `ddl` or `design`, not both. An invalid design answers `400` with the line of the error,
+  and is not charged.
+
+`/v1/preview` with a design is free: it answers the tables and the DDL, so an agent can check
+what its design becomes before paying for the code.
 
 A request that fails validation answers `400` with `{"error": "..."}` and **is not charged**:
 the x402 middleware settles a payment only after a successful (2xx) answer.
@@ -110,9 +136,9 @@ documents x402scan and agentcash read to discover paid routes.
 same commit; `x402pay/go.mod` requires the dbEngine version of that commit:
 
 ```sh
-git tag v1.2.22 && git tag x402pay/v0.1.0 && git push --tags
+git tag v1.2.25 && git tag x402pay/v0.1.1 && git push --tags
 # in the module that uses it (gozaurus):
-go get github.com/ruslanBik4/dbEngine@v1.2.22 github.com/ruslanBik4/dbEngine/x402pay@v0.1.0
+go get github.com/ruslanBik4/dbEngine@v1.2.25 github.com/ruslanBik4/dbEngine/x402pay@v0.1.1
 ```
 
 ## Configuration

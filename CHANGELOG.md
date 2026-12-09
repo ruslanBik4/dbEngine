@@ -18,6 +18,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   become junction tables; Mermaid foreign keys are found from the relationships. Checked on live
   PostgreSQL 16, MySQL 8.4, MariaDB 11.8, SQLite and Oracle 23ai. Guide: `docs/design-import.md`.
 
+### Added: designs in the code generation API
+
+- `codegenapi.Request` takes `design` (DBML, Mermaid erDiagram, Prisma, D2) and `format` in place of
+  `ddl`; `database` then defaults to the one the design names, else postgres. `/v1/generate` answers
+  the generated `ddl` with the files; the free `/v1/preview` answers it with the tables (`codegenapi.PreviewOf`). The
+  JSON Schema, OpenAPI, description and tags say so, for agents and
+  x402 indexers. `x402pay` requires dbEngine v1.2.25.
+
 ### Fixed: migrations
 
 - A column written as `DEFAULT 1 NOT NULL` (the order `pg_dump` uses) made the migration run

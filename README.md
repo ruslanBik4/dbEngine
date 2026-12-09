@@ -327,8 +327,9 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 dbEngine is built to be read, used and extended by coding agents as well as people.
 
 - **Use it without installing anything:** `POST https://gomc.dev/api/codegen/v1/generate` turns
-  `CREATE TABLE` statements into code for any of the languages above, paid per call in USDC with
-  [x402](https://www.x402.org). Free: `POST /api/codegen/v1/preview` (what the generator reads from your
+  `CREATE TABLE` statements — or a DBML, Mermaid, Prisma or D2 design — into code for any of the
+  languages above, paid per call in USDC with [x402](https://www.x402.org). Free: `POST /api/codegen/v1/preview` (what
+  the generator reads from your
   DDL) and the [OpenAPI document](https://gomc.dev/openapi.json). See [docs/x402-service.md](docs/x402-service.md).
 - **Go from a design to working code:** write the schema as DBML, a Mermaid `erDiagram`, Prisma or
   D2 — formats agents already produce — and `design2ddl` writes the DDL for the target database; then

@@ -100,6 +100,8 @@ the task.
   `{"database": "postgres", "language": "python", "ddl": "CREATE TABLE ..."}`. It answers
   `402 Payment Required` with x402 terms (USDC); an x402 client pays and repeats the request.
   `POST /api/codegen/v1/preview` is free and shows the tables, types and keys read from the DDL.
+  Send `{"language": "python", "design": "<DBML, Mermaid erDiagram, Prisma or D2>"}` instead of `ddl`
+  to start from a design: the answer also carries the DDL made for the database.
 - Have a design, no database: `design2ddl -driver <db> design.dbml` (also `.mmd`, `.prisma`, `.d2`, or a
   Markdown file with a ```` ```mermaid ```` block) prints the DDL; `-migrations cfg/DB` writes PostgreSQL
   migration files. The DDL also goes straight into the hosted API above.

@@ -1,7 +1,8 @@
 # x402-server
 
 dbEngine code generation as a paid HTTP API: `POST /v1/generate` takes SQL `CREATE TABLE`
-statements and returns C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) code. Each call
+statements or a DBML, Mermaid, Prisma or D2 design and returns C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or
+Python (DB-API) code. Each call
 is paid in USDC with [x402](https://www.x402.org).
 
 ```sh
