@@ -138,6 +138,7 @@ type Payment struct {
 	Price   string // "$0.01"
 	PayTo   string // wallet address
 	Free    bool   // payments are off (development)
+	Contact string // owner's e-mail, put into the OpenAPI info
 }
 
 // Info is the free description of the service; base is the path the API is
@@ -190,10 +191,15 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 		payNote = ""
 	}
 
+	info := map[string]any{"title": Name, "version": "1.0.0", "description": Description + payNote,
+		"license": map[string]any{"name": "BSD-3-Clause"}}
+	if pay.Contact != "" {
+		info["contact"] = map[string]any{"email": pay.Contact, "url": Source}
+	}
+
 	return map[string]any{
 		"openapi": "3.1.0",
-		"info": map[string]any{"title": Name, "version": "1.0.0", "description": Description + payNote,
-			"license": map[string]any{"name": "BSD-3-Clause"}},
+		"info":    info,
 		"servers": []map[string]any{{"url": server}},
 		"paths": map[string]any{
 			base + GeneratePath: map[string]any{"post": map[string]any{

@@ -31,6 +31,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `go install`. Guide: `docs/claude-plugin.md`.
 - The code generation API serves the free MCP tools at `/mcp` (`codegenapi.MCPPath`).
 - `codegenapi.NormalizeLanguage` for schemas that do not come from DDL.
+- `X402_CONTACT_EMAIL` (`x402pay.Config.ContactEmail`, `codegenapi.Payment.Contact`) puts the
+  owner's e-mail into the OpenAPI `info.contact`, which x402scan uses to verify ownership.
 
 ### Added: designs in the code generation API
 

@@ -137,11 +137,19 @@ func TestDocs(t *testing.T) {
 	if _, ok := schema["properties"].(map[string]any)["language"]; ok {
 		t.Error("preview takes no language")
 	}
+	if _, ok := doc["info"].(map[string]any)["contact"]; ok {
+		t.Error("no contact without an e-mail")
+	}
+	pay.Contact = "owner@example.com"
+	info := OpenAPI("", "", pay)["info"].(map[string]any)
+	if info["contact"].(map[string]any)["email"] != "owner@example.com" {
+		t.Errorf("contact %v", info["contact"])
+	}
 	wk := WellKnown("https://example.com/", "/api/codegen")
 	if got := wk["resources"].([]string); got[0] != "https://example.com/api/codegen/v1/generate" {
 		t.Errorf("well-known %v", got)
 	}
-	info := Info("", Payment{Free: true})
+	info = Info("", Payment{Free: true})
 	if info["payment"].(map[string]any)["protocol"] != "none (development mode)" {
 		t.Errorf("free info: %v", info["payment"])
 	}

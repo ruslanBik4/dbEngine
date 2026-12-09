@@ -41,6 +41,7 @@ type Config struct {
 	CDPKeyID       string // CDP_API_KEY_ID
 	CDPKeySecret   string // CDP_API_KEY_SECRET
 	Free           bool   // no payments, for local development only (X402_FREE=1)
+	ContactEmail   string // owner contact in the OpenAPI info, for indexers such as x402scan (X402_CONTACT_EMAIL)
 	Limits         codegenapi.Limits
 }
 
@@ -56,6 +57,7 @@ var regAddress = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
 //	CDP_API_KEY_ID        CDP API key for the CDP facilitator: needed for mainnet
 //	CDP_API_KEY_SECRET    and for the CDP Bazaar / agentic.market listing
 //	PUBLIC_URL            https://... address agents use, put into the metadata
+//	X402_CONTACT_EMAIL    owner's e-mail in the OpenAPI info (x402scan checks ownership with it)
 //	MAX_DDL_BYTES         default 262144
 //	MAX_TABLES            default 300
 //	X402_FREE=1           no payments - local development only
@@ -68,6 +70,7 @@ func LoadConfig(getenv func(string) string) (*Config, error) {
 		CDPKeyID:     strings.TrimSpace(getenv("CDP_API_KEY_ID")),
 		CDPKeySecret: getenv("CDP_API_KEY_SECRET"),
 		Free:         getenv("X402_FREE") == "1",
+		ContactEmail: strings.TrimSpace(getenv("X402_CONTACT_EMAIL")),
 		Limits:       codegenapi.DefaultLimits,
 	}
 
@@ -131,7 +134,8 @@ func (cfg *Config) Check() error {
 
 // Payment describes the payment for the API docs.
 func (cfg *Config) Payment() codegenapi.Payment {
-	return codegenapi.Payment{Network: cfg.Network, Price: cfg.Price, PayTo: cfg.PayTo, Free: cfg.Free}
+	return codegenapi.Payment{Network: cfg.Network, Price: cfg.Price, PayTo: cfg.PayTo, Free: cfg.Free,
+		Contact: cfg.ContactEmail}
 }
 
 // Facilitator is the client of the configured facilitator, signing its calls
