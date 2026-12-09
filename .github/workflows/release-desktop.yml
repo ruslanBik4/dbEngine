@@ -1,0 +1,148 @@
+name: release desktop app
+
+# Builds dbEngine codegen (apps/desktop) for Linux, Windows and macOS on every
+# version tag, attaches the downloads to the GitHub release and makes the store
+# packages: the Flathub vendor archive, the Microsoft Store MSIX and, when the
+# Apple secrets are set, the signed Mac App Store package (uploaded too when the
+# App Store Connect key is set). See docs/desktop-app.md.
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build, such as v1.2.29"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  WAILS: github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/desktop/go.mod, cache-dependency-path: apps/desktop/go.sum }
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: build
+        working-directory: apps/desktop
+        run: |
+          V=${TAG#v}
+          go test -tags webkit2_41 ./...
+          go build -tags desktop,production,webkit2_41 -trimpath -ldflags "-s -w -X main.version=$V" -o dist/dbengine-codegen .
+          mkdir -p dist/pkg && cp dist/dbengine-codegen packaging/linux/*.desktop packaging/linux/*.metainfo.xml dist/pkg/
+          cp packaging/linux/icons/512.png dist/pkg/dev.gomc.DbEngineCodegen.png
+          tar czf ../../dbengine-codegen_linux_amd64.tar.gz -C dist/pkg .
+          go mod vendor && tar czf ../../dbengine-codegen-vendor.tar.gz vendor
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: "dbengine-codegen*.tar.gz" }
+
+  windows:
+    runs-on: windows-latest
+    env:
+      MSSTORE_IDENTITY_NAME: ${{ secrets.MSSTORE_IDENTITY_NAME }}
+      MSSTORE_PUBLISHER: ${{ secrets.MSSTORE_PUBLISHER }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/desktop/go.mod, cache-dependency-path: apps/desktop/go.sum }
+      - name: build
+        shell: pwsh
+        working-directory: apps/desktop
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          go install $env:WAILS
+          choco install nsis -y --no-progress
+          $env:Path += ";${env:ProgramFiles(x86)}\NSIS"
+          wails build -platform windows/amd64 -nsis -trimpath -ldflags "-X main.version=$v"
+          Compress-Archive -Path build/bin/dbengine-codegen.exe -DestinationPath ../../dbengine-codegen_windows_amd64.zip
+          Copy-Item build/bin/dbengine-codegen-amd64-installer.exe ../../dbengine-codegen_windows_amd64-installer.exe
+      - name: msix
+        shell: pwsh
+        working-directory: apps/desktop
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          $name = if ($env:MSSTORE_IDENTITY_NAME) { $env:MSSTORE_IDENTITY_NAME } else { 'GuildofModernCrafts.dbEnginecodegen' }
+          $pub = if ($env:MSSTORE_PUBLISHER) { $env:MSSTORE_PUBLISHER } else { 'CN=Guild of Modern Crafts' }
+          New-Item -ItemType Directory msix | Out-Null
+          Copy-Item build/bin/dbengine-codegen.exe msix/
+          Copy-Item -Recurse packaging/windows/Assets msix/Assets
+          (Get-Content packaging/windows/AppxManifest.xml -Raw).
+            Replace('IDENTITY_NAME', $name).Replace('PUBLISHER', $pub).Replace('VERSION', $v).Replace('ARCH', 'x64') |
+            Set-Content msix/AppxManifest.xml -Encoding utf8
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $makeappx.FullName pack /o /d msix /p ../../dbengine-codegen_windows_x64.msix
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: "dbengine-codegen_windows*" }
+
+  macos:
+    runs-on: macos-latest
+    env:
+      APPLE_APP_CERT_P12: ${{ secrets.APPLE_APP_CERT_P12 }}             # Apple Distribution certificate, base64 .p12
+      APPLE_INSTALLER_CERT_P12: ${{ secrets.APPLE_INSTALLER_CERT_P12 }} # Mac Installer Distribution certificate, base64 .p12
+      APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+      APPLE_PROVISION_PROFILE: ${{ secrets.APPLE_PROVISION_PROFILE }}   # Mac App Store profile, base64
+      APPLE_TEAM_NAME: ${{ secrets.APPLE_TEAM_NAME }}                   # "Your Name (TEAMID)"
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}                             # App Store Connect API key
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.TAG }}" }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: apps/desktop/go.mod, cache-dependency-path: apps/desktop/go.sum }
+      - name: build
+        working-directory: apps/desktop
+        run: |
+          V=${TAG#v}
+          go install $WAILS
+          wails build -platform darwin/universal -trimpath -ldflags "-X main.version=$V"
+          APP=$(ls -d build/bin/*.app)
+          ditto -c -k --keepParent "$APP" ../../dbengine-codegen_macos_universal.zip
+      - name: Mac App Store package
+        if: env.APPLE_APP_CERT_P12 != ''
+        working-directory: apps/desktop
+        run: |
+          KC=$RUNNER_TEMP/build.keychain; security create-keychain -p ci "$KC"; security set-keychain-settings "$KC"
+          security unlock-keychain -p ci "$KC"; security list-keychains -d user -s "$KC"
+          for c in APPLE_APP_CERT_P12 APPLE_INSTALLER_CERT_P12; do
+            echo "${!c}" | base64 --decode > $RUNNER_TEMP/$c.p12
+            security import $RUNNER_TEMP/$c.p12 -k "$KC" -P "$APPLE_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild
+          done
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+          APP=$(ls -d build/bin/*.app)
+          echo "$APPLE_PROVISION_PROFILE" | base64 --decode > "$APP/Contents/embedded.provisionprofile"
+          codesign --force --timestamp --options runtime --sign "Apple Distribution: $APPLE_TEAM_NAME" \
+            --entitlements packaging/darwin-appstore.entitlements "$APP"
+          productbuild --component "$APP" /Applications --sign "3rd Party Mac Developer Installer: $APPLE_TEAM_NAME" \
+            ../../dbengine-codegen_macos_appstore.pkg
+      - name: upload to App Store Connect
+        if: env.APPLE_APP_CERT_P12 != '' && env.ASC_KEY_ID != ''
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          xcrun altool --upload-app --type macos --file dbengine-codegen_macos_appstore.pkg --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: "dbengine-codegen_macos*" }
+
+  release:
+    needs: [ linux, windows, macos ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist && sha256sum * > SHA256SUMS-desktop && cd ..
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "dbEngine $TAG"
+          gh release upload "$TAG" dist/* --clobber
