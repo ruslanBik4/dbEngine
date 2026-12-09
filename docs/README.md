@@ -13,6 +13,7 @@ declarative migrations from DDL files for PostgreSQL.
 | [Code generation](code-generation.md) | `cmd/generate_db` and the generated API                                                    |
 | [Other languages](other-languages.md) | generated C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (DB-API) code  |
 | [From a design](design-import.md)     | DBML, Mermaid erDiagram, Prisma, D2 → `CREATE TABLE` DDL for each database                 |
+| [Claude plugin](claude-plugin.md)     | the dbengine Claude Code plugin and the MCP server: tools, install, hosted endpoint        |
 | [Paid codegen API](x402-service.md)   | `codegenapi` + `x402pay`: the generators as an x402 pay-per-call HTTP API, deploy, listing |
 | [Configuration](configuration.md)     | `CfgDB`, connection options, environment variables                                         |
 | [Importing data](importing-data.md)   | CSV `COPY`, bulk copy, Excel workbooks                                                     |

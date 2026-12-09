@@ -25,6 +25,7 @@ pages=(
   "code-generation.md:Code-Generation"
   "other-languages.md:Other-Languages"
   "design-import.md:From-a-Design"
+  "claude-plugin.md:Claude-Plugin"
   "x402-service.md:Paid-Codegen-API"
   "configuration.md:Configuration"
   "importing-data.md:Importing-Data"
@@ -32,6 +33,12 @@ pages=(
 )
 
 if [[ -z "${DRY_RUN:-}" ]]; then
+  if ! git ls-remote "https://github.com/$REPO.wiki.git" HEAD >/dev/null 2>&1; then
+    echo "The wiki of $REPO does not exist yet. Open https://github.com/$REPO/wiki," >&2
+    echo "click \"Create the first page\", save it, and run this script again." >&2
+    echo "(If there is no Wiki tab: Settings -> General -> Features -> Wikis.)" >&2
+    exit 1
+  fi
   rm -rf "$WIKI_DIR"
   git clone --depth 1 "https://github.com/$REPO.wiki.git" "$WIKI_DIR"
 else

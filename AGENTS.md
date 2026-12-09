@@ -15,6 +15,7 @@ dbEngine is a **database-first** Go toolkit, **not an ORM**. It reads a real dat
   the database's own types and SQL (see the table in [README.md](README.md#not-an-orm));
 - an importer of database designs (DBML, Mermaid erDiagram, Prisma, D2) that writes the DDL for
   each database (`generators/design`, `cmd/design2ddl`);
+- an MCP server (`mcpserver`, `cmd/dbengine-mcp`) and a Claude Code plugin (`plugins/dbengine`);
 - a pay-per-call HTTP API over the generators (`generators/codegenapi` + `x402pay`), live at
   `https://gomc.dev/api/codegen/`.
 
@@ -35,8 +36,11 @@ Keep that direction in every change: do not add entity annotations, object mappi
 | `generators/design`                          | design formats → `Model` → DDL per database; golden files in `testdata/golden`             |
 | `generators/codegenapi`                      | HTTP-framework-free API core: validation, generation into memory, OpenAPI                  |
 | `x402pay/`                                   | separate Go module: x402 payments (net/http, fasthttp), `cmd/x402-server`, `cmd/x402-call` |
-| `cmd/generate_db`                            | the CLI: `-lang go                                                                         |csharp|rust|kotlin|cpp|python`                                   |
+| `cmd/generate_db`                            | the CLI: `-lang go\|csharp\|rust\|kotlin\|cpp\|python`                                     |
 | `cmd/design2ddl`                             | the CLI: design file → DDL (`-driver`, `-migrations cfg/DB`)                               |
+| `cmd/dbengine-mcp`                           | MCP server over stdio for Claude Code and other clients                                    |
+| `mcpserver`                                  | MCP core (JSON-RPC, tools), stdio and HTTP transports                                      |
+| `plugins/dbengine`                           | Claude Code plugin: `.mcp.json`, skills, commands; marketplace in `.claude-plugin/`        |
 | `examples/`                                  | runnable programs; `examples/languages` has one per generated language                     |
 | `docs/`                                      | user documentation, published to the wiki by `scripts/publish-wiki.sh`                     |
 
@@ -95,6 +99,9 @@ the task.
 | **Go generator from `schema.Schema`** so Go code can come from DDL and the HTTP API                                      | `examples/codegen` regenerates byte for byte                                                                                                 |
 
 ## Using dbEngine from an agent
+
+- Claude Code: `/plugin marketplace add ruslanBik4/dbEngine` and `/plugin install dbengine@dbengine`.
+  Other MCP clients: `dbengine-mcp` over stdio, or `https://gomc.dev/api/codegen/mcp` (free tools).
 
 - Generate code over HTTP: `POST https://gomc.dev/api/codegen/v1/generate` with
   `{"database": "postgres", "language": "python", "ddl": "CREATE TABLE ..."}`. It answers

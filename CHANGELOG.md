@@ -18,6 +18,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
   become junction tables; Mermaid foreign keys are found from the relationships. Checked on live
   PostgreSQL 16, MySQL 8.4, MariaDB 11.8, SQLite and Oracle 23ai. Guide: `docs/design-import.md`.
 
+### Added: Claude Code plugin and MCP server
+
+- `mcpserver`: dbEngine as a Model Context Protocol server without a framework (`Handle`,
+  `ServeStdio`, `ServeHTTP`), with the tools `design_to_ddl`, `preview`, `generate_code` and
+  `read_schema` (a live database, when the program gives `Options.ReadSchema`).
+- `cmd/dbengine-mcp`: the stdio server for Claude Code and other clients; reads PostgreSQL, MySQL,
+  MariaDB, SQLite and Oracle, writes files only inside the project, `-http` for Streamable HTTP.
+- `plugins/dbengine` and `.claude-plugin/marketplace.json`: the Claude Code plugin with the server,
+  the skills `database-design` and `dbengine`, and `/dbengine:design2ddl`, `/dbengine:generate`,
+  `/dbengine:schema`. The server binary comes from the GitHub release (SHA-256 checked) or
+  `go install`. Guide: `docs/claude-plugin.md`.
+- The code generation API serves the free MCP tools at `/mcp` (`codegenapi.MCPPath`).
+- `codegenapi.NormalizeLanguage` for schemas that do not come from DDL.
+
 ### Added: designs in the code generation API
 
 - `codegenapi.Request` takes `design` (DBML, Mermaid erDiagram, Prisma, D2) and `format` in place of

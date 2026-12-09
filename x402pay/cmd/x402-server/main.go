@@ -28,6 +28,7 @@ import (
 	x402http "github.com/x402-foundation/x402/go/v2/http"
 
 	"github.com/ruslanBik4/dbEngine/generators/codegenapi"
+	"github.com/ruslanBik4/dbEngine/mcpserver"
 	"github.com/ruslanBik4/dbEngine/x402pay"
 )
 
@@ -120,6 +121,8 @@ func (s *service) handler(paywall *x402pay.Paywall) http.Handler {
 	})
 	mux.HandleFunc("POST "+codegenapi.PreviewPath, s.preview)
 	mux.HandleFunc("POST "+codegenapi.GeneratePath, s.generate)
+	mux.Handle(codegenapi.MCPPath, mcpserver.New(mcpserver.Options{Name: "dbengine-codegen", Limits: s.cfg.Limits,
+		NoGenerate: true, GenerateNote: codegenapi.MCPNote(s.cfg.PublicURL, "")}))
 
 	var h http.Handler = mux
 	if paywall != nil {

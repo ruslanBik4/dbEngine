@@ -18,6 +18,8 @@ Module: `github.com/ruslanBik4/dbEngine` (Go 1.27+). Generators CLI: `go run git
 
 ## For agents
 
+- [Claude plugin and MCP server](https://github.com/ruslanBik4/dbEngine/blob/master/docs/claude-plugin.md): `/plugin marketplace add ruslanBik4/dbEngine`; tools design_to_ddl, preview, generate_code, read_schema; hosted MCP at https://gomc.dev/api/codegen/mcp
+
 - [AGENTS.md](https://github.com/ruslanBik4/dbEngine/blob/master/AGENTS.md): project map, build and test commands, rules, open tasks
 - [OpenAPI of the hosted API](https://gomc.dev/openapi.json)
 - [API reference](https://pkg.go.dev/github.com/ruslanBik4/dbEngine/dbEngine)

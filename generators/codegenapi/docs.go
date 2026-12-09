@@ -22,7 +22,15 @@ const (
 	PreviewPath  = "/v1/preview"
 	OpenAPIPath  = "/openapi.json"
 	HealthPath   = "/healthz"
+	MCPPath      = "/mcp" // free MCP server (Streamable HTTP): design_to_ddl and preview
 )
+
+// MCPNote tells MCP clients of a public server where code generation is.
+func MCPNote(server, base string) string {
+	return "Code generation is paid per call with x402 (USDC): POST " + strings.TrimRight(server, "/") + base + GeneratePath +
+		". To generate for free on your own machine, install the dbengine Claude Code plugin " +
+		"(/plugin marketplace add ruslanBik4/dbEngine) or run cmd/dbengine-mcp."
+}
 
 // Tags of the service.
 var Tags = []string{"code-generation", "sql", "database", "orm", "developer-tools", "csharp", "rust", "kotlin", "cpp", "python",
@@ -154,6 +162,8 @@ func Info(base string, pay Payment) map[string]any {
 			{"method": "POST", "path": base + PreviewPath, "paid": "no",
 				"description": "tables, columns and keys read from DDL; a design also gets its CREATE TABLE DDL"},
 			{"method": "GET", "path": base + OpenAPIPath, "paid": "no", "description": "OpenAPI 3.1 description"},
+			{"method": "POST", "path": base + MCPPath, "paid": "no",
+				"description": "MCP server (Streamable HTTP) with the tools design_to_ddl and preview"},
 		},
 		"example":       ExampleRequest,
 		"exampleDesign": ExampleDesignRequest,

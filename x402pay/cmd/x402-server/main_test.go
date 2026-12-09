@@ -99,6 +99,17 @@ func TestFreeMode(t *testing.T) {
 		t.Fatalf("preview of a design: %d %v", status, res)
 	}
 
+	resp, err := http.Post(srv.URL+"/mcp", "application/json",
+		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"design_to_ddl","arguments":{"design":"Table a {\n id int [pk, increment]\n}","database":"sqlite"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(b), "integer PRIMARY KEY") {
+		t.Errorf("mcp: %d %s", resp.StatusCode, b)
+	}
+
 	for _, path := range []string{"/", "/healthz", "/openapi.json"} {
 		resp, err := http.Get(srv.URL + path)
 		if err != nil {
@@ -110,7 +121,7 @@ func TestFreeMode(t *testing.T) {
 		}
 	}
 
-	resp, err := http.Post(srv.URL+"/v1/generate", "application/json", strings.NewReader(strings.Repeat("x", 300<<10)))
+	resp, err = http.Post(srv.URL+"/v1/generate", "application/json", strings.NewReader(strings.Repeat("x", 300<<10)))
 	if err != nil {
 		t.Fatal(err)
 	}

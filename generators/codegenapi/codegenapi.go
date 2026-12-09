@@ -208,6 +208,19 @@ func (l Limits) parseDesign(req *Request) (*design.Model, error) {
 	return m, nil
 }
 
+// NormalizeLanguage checks and normalizes the language and package of a request
+// for its database, as Parse does; for a schema that does not come from DDL.
+func NormalizeLanguage(req *Request) error {
+	db := strings.ToLower(strings.TrimSpace(req.Database))
+	driver, ok := Databases[db]
+	if !ok {
+		return badRequest("database must be one of postgres, mysql, mariadb, sqlite, oracle")
+	}
+	req.Database = db
+
+	return normalizeLanguage(req, driver)
+}
+
 func normalizeLanguage(req *Request, driver string) error {
 	lang := strings.ToLower(strings.TrimSpace(req.Language))
 	if alias, ok := languageAliases[lang]; ok {

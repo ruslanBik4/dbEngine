@@ -293,6 +293,7 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 | [Code generation](docs/code-generation.md)                                  | `cmd/generate_db` and the generated API                                  |
 | [Other languages](docs/other-languages.md)                                  | generated C#, Rust, Kotlin, C++ and Python code                          |
 | [From a design](docs/design-import.md)                                      | DBML, Mermaid, Prisma, D2 → `CREATE TABLE` for every database            |
+| [Claude plugin and MCP](docs/claude-plugin.md)                              | the dbengine Claude Code plugin, the MCP server and its tools            |
 | [Paid codegen API](docs/x402-service.md)                                    | the generators as an x402 pay-per-call HTTP service                      |
 | [Configuration](docs/configuration.md)                                      | `CfgDB`, connection options, environment variables                       |
 | [Importing data](docs/importing-data.md)                                    | CSV `COPY` and the Excel importer                                        |
@@ -325,6 +326,13 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 ## For AI agents
 
 dbEngine is built to be read, used and extended by coding agents as well as people.
+
+- **Claude Code plugin:** `/plugin marketplace add ruslanBik4/dbEngine`, then
+  `/plugin install dbengine@dbengine`. Claude gets an MCP server (`design_to_ddl`, `preview`,
+  `generate_code`, `read_schema`), skills for the database-first flow and the Go library, and
+  `/dbengine:design2ddl`, `/dbengine:generate`, `/dbengine:schema`. Any other MCP client: run
+  `cmd/dbengine-mcp`, or connect to `https://gomc.dev/api/codegen/mcp`. See
+  [docs/claude-plugin.md](docs/claude-plugin.md).
 
 - **Use it without installing anything:** `POST https://gomc.dev/api/codegen/v1/generate` turns
   `CREATE TABLE` statements — or a DBML, Mermaid, Prisma or D2 design — into code for any of the
