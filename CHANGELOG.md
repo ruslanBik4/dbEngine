@@ -18,6 +18,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   become junction tables; Mermaid foreign keys are found from the relationships. Checked on live
   PostgreSQL 16, MySQL 8.4, MariaDB 11.8, SQLite and Oracle 23ai. Guide: `docs/design-import.md`.
 
+### Added: desktop app
+
+- `apps/desktop`: dbEngine codegen for Windows, macOS and Linux (Wails v2, a nested module). Designs,
+  `CREATE TABLE` statements or a live database → DDL for the chosen database, a table preview,
+  C#/Rust/Kotlin/C++/Python code, dbEngine migration files; open and save dialogs; Ukrainian and
+  English. Packaging for the Snap Store, Flathub, the Microsoft Store (MSIX) and the Mac App Store (sandbox
+  entitlements), store screenshots, and the `release desktop app` workflow.
+  Guide: `docs/desktop-app.md`.
+- `livedb`: `ReadSchema`, `DriverOf`, `Redact` — reading a live database's schema, shared by
+  `cmd/dbengine-mcp` and the desktop app.
+
 ### Added: Claude Code plugin and MCP server
 
 - `mcpserver`: dbEngine as a Model Context Protocol server without a framework (`Handle`,

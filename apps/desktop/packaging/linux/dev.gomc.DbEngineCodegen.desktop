@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=dbEngine codegen
+GenericName=Database code generator
+GenericName[uk]=Генератор коду для баз даних
+Comment=Turn database designs and DDL into data-access code
+Comment[uk]=Код доступу до бази даних із дизайну, DDL або живої бази
+Exec=dbengine-codegen
+Icon=dev.gomc.DbEngineCodegen
+Terminal=false
+Categories=Development;Database;
+Keywords=database;sql;ddl;dbml;mermaid;prisma;codegen;postgresql;mysql;sqlite;oracle;
+StartupWMClass=dbengine-codegen

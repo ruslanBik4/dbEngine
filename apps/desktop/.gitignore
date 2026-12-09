@@ -1,0 +1,4 @@
+build/bin/
+frontend/wailsjs/
+vendor/
+*.snap

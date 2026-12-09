@@ -26,6 +26,7 @@ pages=(
   "other-languages.md:Other-Languages"
   "design-import.md:From-a-Design"
   "claude-plugin.md:Claude-Plugin"
+  "desktop-app.md:Desktop-App"
   "x402-service.md:Paid-Codegen-API"
   "configuration.md:Configuration"
   "importing-data.md:Importing-Data"

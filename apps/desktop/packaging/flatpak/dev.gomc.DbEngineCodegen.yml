@@ -1,0 +1,53 @@
+# Flathub manifest. Submit it in a pull request to https://github.com/flathub/flathub
+# (branch new-pr), see docs/desktop-app.md. The Go modules come from the vendor
+# archive the release workflow attaches to the GitHub release, because Flathub
+# builds have no network.
+id: dev.gomc.DbEngineCodegen
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: dbengine-codegen
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network          # connections to the databases the user points at
+  - --filesystem=home        # SQLite files and output folders the user picks
+build-options:
+  append-path: /run/build/dbengine-codegen/go/bin
+  env:
+    GOFLAGS: -mod=vendor -trimpath
+    GOPROXY: 'off'
+    GOCACHE: /run/build/dbengine-codegen/.cache
+    GOTOOLCHAIN: local
+    CGO_ENABLED: '1'
+modules:
+  - name: dbengine-codegen
+    buildsystem: simple
+    build-commands:
+      - cd apps/desktop && go build -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=1.2.29" -o dbengine-codegen .
+      - install -Dm755 apps/desktop/dbengine-codegen /app/bin/dbengine-codegen
+      - install -Dm644 apps/desktop/packaging/linux/dev.gomc.DbEngineCodegen.desktop /app/share/applications/dev.gomc.DbEngineCodegen.desktop
+      - install -Dm644 apps/desktop/packaging/linux/dev.gomc.DbEngineCodegen.metainfo.xml /app/share/metainfo/dev.gomc.DbEngineCodegen.metainfo.xml
+      - for s in 64 128 256 512; do install -Dm644 apps/desktop/packaging/linux/icons/$s.png /app/share/icons/hicolor/${s}x${s}/apps/dev.gomc.DbEngineCodegen.png; done
+    sources:
+      - type: git
+        url: https://github.com/ruslanBik4/dbEngine.git
+        tag: v1.2.29
+        commit: COMMIT_OF_v1.2.29      # fill in after tagging: git rev-parse v1.2.29^{commit}
+      # Go itself: dbEngine needs Go 1.27, newer than the SDK extension may offer
+      - type: archive
+        only-arches: [ x86_64 ]
+        url: https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
+        sha256: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+        dest: go
+      - type: archive
+        only-arches: [ aarch64 ]
+        url: https://go.dev/dl/go1.27.5.linux-arm64.tar.gz
+        sha256: 6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
+        dest: go
+      - type: archive
+        url: https://github.com/ruslanBik4/dbEngine/releases/download/v1.2.29/dbengine-codegen-vendor.tar.gz
+        sha256: SHA256_OF_THE_VENDOR_ARCHIVE   # from the release's SHA256SUMS-desktop
+        dest: apps/desktop/vendor

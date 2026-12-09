@@ -240,6 +240,8 @@ One `int [pk, increment]` becomes `serial`, `AUTO_INCREMENT`, the SQLite rowid o
 column; an enum becomes `CREATE TYPE`, `ENUM(...)` or a `CHECK`; references come in dependency order.
 See [docs/design-import.md](docs/design-import.md).
 
+Prefer a window? The **dbEngine codegen** desktop app ([`apps/desktop`](apps/desktop)) does the same for
+Windows, macOS and Linux, offline, and also reads live databases: see [docs/desktop-app.md](docs/desktop-app.md).
 ## Code generation
 
 ```sh
@@ -294,6 +296,7 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 | [Other languages](docs/other-languages.md)                                  | generated C#, Rust, Kotlin, C++ and Python code                          |
 | [From a design](docs/design-import.md)                                      | DBML, Mermaid, Prisma, D2 → `CREATE TABLE` for every database            |
 | [Claude plugin and MCP](docs/claude-plugin.md)                              | the dbengine Claude Code plugin, the MCP server and its tools            |
+| [Desktop app](docs/desktop-app.md)                                          | dbEngine codegen for Windows, macOS and Linux; store packages            |
 | [Paid codegen API](docs/x402-service.md)                                    | the generators as an x402 pay-per-call HTTP service                      |
 | [Configuration](docs/configuration.md)                                      | `CfgDB`, connection options, environment variables                       |
 | [Importing data](docs/importing-data.md)                                    | CSV `COPY` and the Excel importer                                        |

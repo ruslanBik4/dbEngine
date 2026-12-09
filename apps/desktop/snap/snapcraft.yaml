@@ -1,0 +1,54 @@
+# Snap Store package, built from the git tag of its version. Build it in apps/desktop with `snapcraft` (or `snapcraft remote-build`),
+# then `snapcraft upload --release=stable dbengine-codegen_*.snap`; see docs/desktop-app.md.
+name: dbengine-codegen
+title: dbEngine codegen
+base: core24
+version: '1.2.29'
+summary: Turn database designs and DDL into data-access code
+description: |
+  dbEngine codegen reads a database design written in DBML (dbdiagram.io),
+  Mermaid erDiagram, Prisma or D2, CREATE TABLE statements, or the tables of a
+  live database, and writes:
+
+  - CREATE TABLE statements for PostgreSQL, MySQL, MariaDB, SQLite or Oracle,
+    with each database's own types, keys and auto-increment columns;
+  - models and repositories in C# (Dapper), Rust (sqlx), Kotlin (Exposed),
+    C++ (SOCI) and Python (DB-API);
+  - migration files for the dbEngine Go library.
+
+  Everything runs on your computer; the app connects only to the databases
+  you point it at.
+license: GPL-3.0-only
+contact: gomc.official@gmail.com
+issues: https://github.com/ruslanBik4/dbEngine/issues
+source-code: https://github.com/ruslanBik4/dbEngine
+website: https://gomc.dev/codegen.html
+icon: packaging/linux/icons/512.png
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  dbengine-codegen:
+    command: bin/dbengine-codegen
+    desktop: share/applications/dev.gomc.DbEngineCodegen.desktop
+    common-id: dev.gomc.DbEngineCodegen
+    extensions: [ gnome ]
+    plugs: [ network, home, removable-media ]
+
+parts:
+  dbengine-codegen:
+    plugin: nil
+    source: https://github.com/ruslanBik4/dbEngine.git
+    source-tag: v$SNAPCRAFT_PROJECT_VERSION
+    build-snaps: [ go/1.27/stable ]
+    build-packages: [ libwebkit2gtk-4.1-dev, pkg-config ]
+    override-build: |
+      cd apps/desktop
+      go build -tags desktop,production,webkit2_41 -trimpath -ldflags "-s -w -X main.version=$SNAPCRAFT_PROJECT_VERSION" -o $CRAFT_PART_INSTALL/bin/dbengine-codegen .
+      install -Dm644 packaging/linux/dev.gomc.DbEngineCodegen.desktop $CRAFT_PART_INSTALL/share/applications/dev.gomc.DbEngineCodegen.desktop
+      sed -i 's|^Icon=.*|Icon=${SNAP}/share/icons/hicolor/512x512/apps/dev.gomc.DbEngineCodegen.png|' $CRAFT_PART_INSTALL/share/applications/dev.gomc.DbEngineCodegen.desktop
+      install -Dm644 packaging/linux/dev.gomc.DbEngineCodegen.metainfo.xml $CRAFT_PART_INSTALL/share/metainfo/dev.gomc.DbEngineCodegen.metainfo.xml
+      for s in 64 128 256 512; do install -Dm644 packaging/linux/icons/$s.png $CRAFT_PART_INSTALL/share/icons/hicolor/${s}x${s}/apps/dev.gomc.DbEngineCodegen.png; done

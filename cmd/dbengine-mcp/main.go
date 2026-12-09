@@ -31,12 +31,7 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	"github.com/ruslanBik4/dbEngine/dbEngine"
-	"github.com/ruslanBik4/dbEngine/dbEngine/mysql"
-	"github.com/ruslanBik4/dbEngine/dbEngine/oracle"
-	"github.com/ruslanBik4/dbEngine/dbEngine/psql"
-	"github.com/ruslanBik4/dbEngine/dbEngine/sqlite"
-	"github.com/ruslanBik4/dbEngine/generators/schema"
+	"github.com/ruslanBik4/dbEngine/livedb"
 	"github.com/ruslanBik4/dbEngine/mcpserver"
 	"github.com/ruslanBik4/logs"
 )
@@ -71,7 +66,7 @@ func main() {
 		}
 	}
 	if !*fNoDB {
-		opt.ReadSchema = readSchema
+		opt.ReadSchema = livedb.ReadSchema
 	}
 	server := mcpserver.New(opt)
 
@@ -113,31 +108,4 @@ func buildVersion() string {
 		return info.Main.Version
 	}
 	return "dev"
-}
-
-// readSchema connects to a live database and reads its tables.
-func readSchema(ctx context.Context, driver, url string) (*schema.Schema, error) {
-	var conn dbEngine.Connection
-	switch driver {
-	case schema.Postgres:
-		conn = psql.NewConn(nil, nil, nil)
-	case schema.MySQL:
-		conn = mysql.NewConn()
-	case schema.SQLite:
-		conn = sqlite.NewConn()
-	case schema.Oracle:
-		conn = oracle.NewConn()
-	default:
-		return nil, fmt.Errorf("unknown database %q", driver)
-	}
-	cfg := dbEngine.CfgDB{Url: url, GetSchema: &struct{}{}}
-	db, err := dbEngine.NewDB(context.WithValue(ctx, dbEngine.DB_SETTING, cfg), conn)
-	if err != nil {
-		return nil, err
-	}
-	if closer, ok := conn.(interface{ Close() }); ok {
-		defer closer.Close()
-	}
-
-	return schema.FromDB(ctx, db, driver)
 }

@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+	<meta charset="UTF-8">
+	<meta content="width=device-width, initial-scale=1.0" name="viewport">
+	<title>dbEngine codegen</title>
+	<style>
+		/* the look of gomc.dev: navy, blue, magenta accent, typewriter headings, square corners */
+		:root {
+			--navy: #0a1c3b;
+			--navy-2: #06122a;
+			--blue: #093b9a;
+			--blue-2: #1183d6;
+			--accent: #d5007d;
+			--bg: #f8fafc;
+			--line: #e2e8f0;
+			--text: #0f172a;
+			--muted: #64748b;
+			--card: #fff;
+			--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+			--type: "American Typewriter", "Courier Prime", "Courier New", serif;
+			--sans: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, "Noto Sans", sans-serif;
+		}
+
+		* {
+			box-sizing: border-box;
+		}
+
+		[hidden] {
+			display: none !important;
+		}
+
+		html, body {
+			height: 100%;
+			margin: 0;
+		}
+
+		body {
+			font: 14px/1.5 var(--sans);
+			color: var(--text);
+			background: var(--bg);
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+		}
+
+		body::after {
+			content: "";
+			position: fixed;
+			inset: 0;
+			pointer-events: none;
+			opacity: .07;
+			mix-blend-mode: multiply;
+			background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+		}
+
+		button, select, input, textarea {
+			font: inherit;
+			color: inherit;
+		}
+
+		button {
+			cursor: pointer;
+		}
+
+		:focus-visible {
+			outline: 2px solid var(--blue-2);
+			outline-offset: 2px;
+		}
+
+		header {
+			display: flex;
+			align-items: center;
+			gap: 16px;
+			padding: 10px 18px;
+			background: rgba(248, 250, 252, .92);
+			border-bottom: 1px solid var(--line);
+		}
+
+		.logo {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			text-decoration: none;
+			color: inherit;
+		}
+
+		.logo-mark {
+			width: 34px;
+			height: 34px;
+			background: var(--blue);
+			color: #fff;
+			display: grid;
+			place-items: center;
+		}
+
+		.logo b {
+			display: block;
+			font-weight: 800;
+			font-size: 15px;
+			letter-spacing: -.01em;
+			line-height: 1;
+		}
+
+		.logo small {
+			font-size: 10px;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+			color: var(--muted);
+		}
+
+		h1 {
+			font: 700 20px/1.2 var(--type);
+			letter-spacing: -.015em;
+			margin: 0 0 0 12px;
+		}
+
+		.spacer {
+			flex: 1;
+		}
+
+		.seg {
+			display: inline-flex;
+			background: #f1f5f9;
+			border: 1px solid var(--line);
+			border-radius: 999px;
+			padding: 2px;
+			font-size: 12px;
+			font-weight: 600;
+		}
+
+		.seg button {
+			border: 0;
+			background: none;
+			padding: 3px 10px;
+			border-radius: 999px;
+			color: var(--muted);
+		}
+
+		.seg button[aria-pressed=true] {
+			background: #fff;
+			color: var(--text);
+			box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+		}
+
+		.link {
+			color: var(--blue);
+			font-weight: 600;
+			background: none;
+			border: 0;
+			padding: 0;
+		}
+
+		.link:hover {
+			color: var(--navy);
+			text-decoration: underline;
+		}
+
+		main {
+			flex: 1;
+			display: grid;
+			grid-template-columns: minmax(380px, 5fr) 6fr;
+			min-height: 0;
+		}
+
+		.pane {
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+			padding: 16px 18px;
+			gap: 12px;
+		}
+
+		.pane.left {
+			border-right: 1px solid var(--line);
+			background: #fff;
+		}
+
+		.pane.right {
+			background: var(--navy);
+			color: #e2e8f0;
+		}
+
+		.eyebrow {
+			font-size: 11px;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: .12em;
+			color: var(--blue);
+		}
+
+		.right .eyebrow {
+			color: #6cb2f5;
+		}
+
+		.tabs {
+			display: flex;
+			gap: 4px;
+			border-bottom: 1px solid var(--line);
+		}
+
+		.tabs button {
+			border: 0;
+			background: none;
+			padding: 8px 12px;
+			font-weight: 600;
+			color: var(--muted);
+			border-bottom: 2px solid transparent;
+			margin-bottom: -1px;
+		}
+
+		.tabs button[aria-selected=true] {
+			color: var(--blue);
+			border-bottom-color: var(--blue);
+		}
+
+		.right .tabs {
+			border-bottom-color: #1e3a6b;
+		}
+
+		.right .tabs button {
+			color: #94a3b8;
+		}
+
+		.right .tabs button[aria-selected=true] {
+			color: #fff;
+			border-bottom-color: var(--blue-2);
+		}
+
+		.right .tabs .count {
+			font-size: 11px;
+			color: #6cb2f5;
+			margin-left: 4px;
+		}
+
+		.row {
+			display: flex;
+			gap: 8px;
+			align-items: center;
+			flex-wrap: wrap;
+		}
+
+		label.field {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			font-size: 12px;
+			font-weight: 600;
+			color: #334155;
+		}
+
+		select, input[type=text] {
+			min-height: 34px;
+			padding: 6px 10px;
+			border: 1px solid #cbd5e1;
+			background: #fff;
+			border-radius: 2px;
+		}
+
+		textarea.src {
+			flex: 1;
+			min-height: 160px;
+			width: 100%;
+			resize: none;
+			padding: 12px 14px;
+			border: 1px solid #cbd5e1;
+			border-radius: 2px;
+			font: 13px/1.6 var(--mono);
+			background: #f8fafc;
+			tab-size: 2;
+			white-space: pre;
+		}
+
+		textarea.src:focus, input:focus, select:focus {
+			outline: none;
+			border-color: var(--blue-2);
+			box-shadow: 0 0 0 3px rgba(17, 131, 214, .25);
+		}
+
+		.hint {
+			font-size: 12px;
+			color: var(--muted);
+			margin: 0;
+		}
+
+		.hint code {
+			font-family: var(--mono);
+			font-size: 11.5px;
+			background: #f1f5f9;
+			padding: 1px 5px;
+		}
+
+		.btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-height: 36px;
+			padding: 7px 14px;
+			border: 1px solid #cbd5e1;
+			background: #fff;
+			font-weight: 600;
+			border-radius: 2px;
+		}
+
+		.btn:hover {
+			background: #f1f5f9;
+		}
+
+		.btn.primary {
+			background: var(--blue);
+			border-color: var(--blue);
+			color: #fff;
+			box-shadow: 4px 4px 0 var(--navy);
+		}
+
+		.btn.primary:hover {
+			background: var(--navy);
+		}
+
+		.btn.dark {
+			background: #0b2559;
+			border-color: #1e3a6b;
+			color: #e2e8f0;
+		}
+
+		.btn.dark:hover {
+			background: var(--blue);
+			color: #fff;
+		}
+
+		.btn:disabled {
+			opacity: .5;
+			cursor: default;
+			box-shadow: none;
+		}
+
+		.btn svg {
+			width: 16px;
+			height: 16px;
+		}
+
+		.actions {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 10px;
+			padding-top: 4px;
+		}
+
+		.target {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 10px;
+		}
+
+		.out {
+			flex: 1;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+
+		.out[hidden] {
+			display: none;
+		}
+
+		pre.code {
+			flex: 1;
+			min-height: 0;
+			margin: 0;
+			overflow: auto;
+			padding: 14px 16px;
+			background: var(--navy-2);
+			border: 1px solid #1e3a6b;
+			font: 12.5px/1.6 var(--mono);
+			color: #e2e8f0;
+			white-space: pre;
+		}
+
+		.empty {
+			color: #6cb2f5;
+			font: 12.5px/1.6 var(--mono);
+		}
+
+		.tables {
+			flex: 1;
+			min-height: 0;
+			overflow: auto;
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+			gap: 10px;
+			align-content: start;
+		}
+
+		.tbl {
+			background: #0f172a;
+			border: 1px solid #334155;
+			padding: 10px 12px;
+		}
+
+		.tbl h4 {
+			margin: 0 0 6px;
+			font: 700 13px var(--mono);
+			color: #fff;
+		}
+
+		.tbl .meta {
+			font-size: 11px;
+			color: #94a3b8;
+			margin-bottom: 6px;
+		}
+
+		.tbl ul {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+		}
+
+		.tbl li {
+			display: flex;
+			justify-content: space-between;
+			gap: 8px;
+			font: 12px/1.7 var(--mono);
+			color: #cbd5e1;
+		}
+
+		.tbl li span:last-child {
+			color: #6cb2f5;
+			text-align: right;
+		}
+
+		.tbl .pk {
+			color: #f9a8d4;
+		}
+
+		.warn {
+			color: #fbbf24;
+		}
+
+		.files {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+			max-height: 92px;
+			overflow: auto;
+		}
+
+		.files button {
+			border: 1px solid #334155;
+			background: #0f172a;
+			color: #e2e8f0;
+			font: 12px var(--mono);
+			padding: 5px 9px;
+			border-radius: 2px;
+		}
+
+		.files button[aria-current=true] {
+			background: var(--blue);
+			border-color: var(--blue-2);
+			color: #fff;
+		}
+
+		footer {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			padding: 6px 18px;
+			font-size: 12px;
+			border-top: 1px solid var(--line);
+			background: #fff;
+			color: var(--muted);
+			min-height: 32px;
+		}
+
+		#status.err {
+			color: #be123c;
+			font-weight: 600;
+		}
+
+		#status.ok {
+			color: #047857;
+		}
+
+		.spin {
+			width: 14px;
+			height: 14px;
+			border: 2px solid #cbd5e1;
+			border-top-color: var(--blue);
+			border-radius: 50%;
+			animation: spin .8s linear infinite;
+			display: none;
+		}
+
+		body.busy .spin {
+			display: inline-block;
+		}
+
+		@keyframes spin {
+			to {
+				transform: rotate(360deg);
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.spin {
+				animation: none;
+			}
+		}
+
+		@media (max-width: 980px) {
+			main {
+				grid-template-columns: 1fr;
+				overflow: auto;
+			}
+
+			.pane.right {
+				min-height: 520px;
+			}
+		}
+	</style>
+</head>
+<body>
+<header>
+	<a class="logo" data-i18n-title="site" data-url="https://gomc.dev/codegen.html" href="#" title="gomc.dev">
+		<span aria-hidden="true" class="logo-mark"><svg fill="none" height="20" stroke="currentColor" stroke-linecap="round"
+		                                                stroke-linejoin="round" stroke-width="2.2" viewBox="0 0 24 24"
+		                                                width="20"><circle cx="12" cy="5" r="2"/><path
+				d="M11 7 5 21M13 7l6 14M7 16h10"/></svg></span>
+		<span><b data-i18n="brand">АРТЕЛЬ</b><small data-i18n="brand2">сучасних ремесел</small></span>
+	</a>
+	<h1>dbEngine codegen</h1>
+	<span class="spacer"></span>
+	<button class="link" data-i18n="docs"
+	        data-url="https://github.com/ruslanBik4/dbEngine/blob/master/docs/design-import.md">Документація
+	</button>
+	<div aria-label="Мова / Language" class="seg" role="group">
+		<button aria-pressed="true" data-lang="ua" type="button">UA</button>
+		<button aria-pressed="false" data-lang="en" type="button">EN</button>
+	</div>
+</header>
+
+<main>
+	<section aria-labelledby="src-title" class="pane left">
+		<span class="eyebrow" data-i18n="source" id="src-title">Звідки взяти таблиці</span>
+		<div class="tabs" role="tablist">
+			<button aria-selected="true" data-i18n="tabDesign" data-source="design" role="tab">Дизайн</button>
+			<button aria-selected="false" data-i18n="tabDDL" data-source="ddl" role="tab">SQL (CREATE TABLE)</button>
+			<button aria-selected="false" data-i18n="tabURL" data-source="url" role="tab">Жива база</button>
+		</div>
+
+		<div class="row" id="text-tools">
+			<button class="btn" id="open">
+				<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+					<path d="M3 7h6l2 2h10v10H3z"/>
+				</svg>
+				<span data-i18n="open">Відкрити файл…</span></button>
+			<button class="btn" id="sample"><span data-i18n="sample">Приклад</span></button>
+			<span class="spacer"></span>
+			<label class="field" id="format-field"><span data-i18n="format">Формат</span>
+				<select id="format">
+					<option data-i18n="auto" value="">Визначити</option>
+					<option value="dbml">DBML</option>
+					<option value="mermaid">Mermaid</option>
+					<option value="prisma">Prisma</option>
+					<option value="d2">D2</option>
+				</select>
+			</label>
+		</div>
+		<textarea aria-label="Текст" autocapitalize="off" autocomplete="off" class="src" data-i18n-aria="textLabel" id="text"
+		          spellcheck="false"></textarea>
+
+		<div hidden id="url-box">
+			<label class="field"><span data-i18n="urlLabel">Адреса бази даних</span>
+				<input autocomplete="off" id="url" placeholder="postgres://user:password@localhost:5432/shop" spellcheck="false"
+				       type="text">
+			</label>
+			<div class="row" style="margin-top:8px">
+				<button class="btn" id="choose-sqlite"><span data-i18n="chooseSQLite">Обрати файл SQLite…</span>
+				</button>
+			</div>
+			<p class="hint" data-i18n="urlHint">Таблиці читаються лише на вашому комп'ютері; адреса з паролем нікуди не
+				надсилається і не зберігається.</p>
+			<p class="hint"><code>postgres://…</code> <code>mysql://user:pass@host:3306/db</code> <code>file:/path/app.db</code>
+				<code>oracle://user:pass@host:1521/service</code></p>
+		</div>
+
+		<div class="target">
+			<label class="field"><span data-i18n="database">База даних</span>
+				<select id="database">
+					<option value="postgres">PostgreSQL</option>
+					<option value="mysql">MySQL</option>
+					<option value="mariadb">MariaDB</option>
+					<option value="sqlite">SQLite</option>
+					<option value="oracle">Oracle</option>
+				</select>
+			</label>
+			<label class="field"><span data-i18n="language">Мова коду</span>
+				<select id="language">
+					<option value="csharp">C# · Dapper</option>
+					<option value="rust">Rust · sqlx</option>
+					<option value="kotlin">Kotlin · Exposed</option>
+					<option value="cpp">C++ · SOCI</option>
+					<option selected value="python">Python · DB-API</option>
+				</select>
+			</label>
+		</div>
+		<label class="field" id="package-field"><span data-i18n="package">Простір імен / пакет (C#, Kotlin, C++)</span>
+			<input id="package" placeholder="Shop.Db" spellcheck="false" type="text">
+		</label>
+		<div class="actions">
+			<button class="btn" id="preview">
+				<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+					<path d="M3 5h18v14H3zM3 10h18M9 10v9"/>
+				</svg>
+				<span data-i18n="previewBtn">Таблиці та DDL</span></button>
+			<button class="btn primary" id="generate">
+				<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+					<path d="m8 6-6 6 6 6M16 6l6 6-6 6"/>
+				</svg>
+				<span data-i18n="generateBtn">Згенерувати код</span></button>
+		</div>
+	</section>
+
+	<section aria-labelledby="out-title" class="pane right">
+		<span class="eyebrow" data-i18n="result" id="out-title">Результат</span>
+		<div class="tabs" role="tablist">
+			<button aria-selected="true" data-out="ddl" role="tab">DDL</button>
+			<button aria-selected="false" data-out="tables" role="tab"><span data-i18n="tables">Таблиці</span><span
+					class="count" id="n-tables"></span></button>
+			<button aria-selected="false" data-out="code" role="tab"><span data-i18n="code">Код</span><span
+					class="count" id="n-files"></span></button>
+		</div>
+
+		<div class="out" id="out-ddl">
+			<pre class="code" id="ddl"><span class="empty" data-i18n="emptyDDL">-- тут з'явиться CREATE TABLE для обраної бази</span></pre>
+			<div class="row">
+				<button class="btn dark" data-i18n="copy" id="copy-ddl">Копіювати</button>
+				<button class="btn dark" data-i18n="saveSQL" id="save-ddl">Зберегти .sql…</button>
+				<button class="btn dark" data-i18n="saveMig" hidden id="save-mig">Файли міграцій dbEngine…</button>
+			</div>
+		</div>
+		<div class="out" hidden id="out-tables">
+			<div class="tables" id="tables"><span class="empty" data-i18n="emptyTables">Таблиці з'являться тут.</span>
+			</div>
+		</div>
+		<div class="out" hidden id="out-code">
+			<div class="files" id="files"></div>
+			<pre class="code" id="file"><span class="empty" data-i18n="emptyCode">-- натисніть «Згенерувати код»</span></pre>
+			<div class="row">
+				<button class="btn dark" data-i18n="copyFile" id="copy-file">Копіювати файл</button>
+				<button class="btn dark" data-i18n="saveAll" id="save-all">Зберегти всі файли в папку…</button>
+			</div>
+		</div>
+	</section>
+</main>
+
+<footer>
+	<span aria-hidden="true" class="spin"></span>
+	<span data-i18n="ready" id="status" role="status">Готово. Усе працює на вашому комп'ютері, без мережі.</span>
+	<span class="spacer"></span>
+	<span id="version"></span>
+</footer>
+
+<script>
+	const I18N = {
+		ua: {
+			brand: "АРТЕЛЬ",
+			brand2: "сучасних ремесел",
+			site: "Сторінка на gomc.dev",
+			docs: "Документація",
+			source: "Звідки взяти таблиці",
+			tabDesign: "Дизайн",
+			tabDDL: "SQL (CREATE TABLE)",
+			tabURL: "Жива база",
+			open: "Відкрити файл…",
+			sample: "Приклад",
+			format: "Формат",
+			auto: "Визначити",
+			textLabel: "Текст",
+			urlLabel: "Адреса бази даних",
+			chooseSQLite: "Обрати файл SQLite…",
+			urlHint: "Таблиці читаються лише на вашому комп'ютері; адреса з паролем нікуди не надсилається і не зберігається.",
+			database: "База даних",
+			language: "Мова коду",
+			package: "Простір імен / пакет (C#, Kotlin, C++)",
+			previewBtn: "Таблиці та DDL",
+			generateBtn: "Згенерувати код",
+			result: "Результат",
+			tables: "Таблиці",
+			code: "Код",
+			emptyDDL: "-- тут з'явиться CREATE TABLE для обраної бази",
+			emptyTables: "Таблиці з'являться тут.",
+			emptyCode: "-- натисніть «Згенерувати код»",
+			copy: "Копіювати",
+			saveSQL: "Зберегти .sql…",
+			saveMig: "Файли міграцій dbEngine…",
+			copyFile: "Копіювати файл",
+			saveAll: "Зберегти всі файли в папку…",
+			ready: "Готово. Усе працює на вашому комп'ютері, без мережі.",
+			working: "Працюю…",
+			copied: "Скопійовано",
+			noKey: "без первинного ключа: лише вставка і читання",
+			readDDL: n => `Готово: ${n} табл.`,
+			generated: (n, lang) => `Згенеровано ${n} файл(ів) ${lang}`,
+			saved: p => `Збережено: ${p}`,
+			opened: n => `Відкрито ${n}`,
+			needText: "Вставте дизайн або CREATE TABLE",
+			designOnly: "DDL для бази з'явиться, коли джерело — дизайн. Для SQL і живої бази дивіться вкладку «Таблиці».",
+		},
+		en: {
+			brand: "GUILD",
+			brand2: "of modern crafts",
+			site: "The page on gomc.dev",
+			docs: "Documentation",
+			source: "Where the tables come from",
+			tabDesign: "Design",
+			tabDDL: "SQL (CREATE TABLE)",
+			tabURL: "Live database",
+			open: "Open file…",
+			sample: "Example",
+			format: "Format",
+			auto: "Detect",
+			textLabel: "Text",
+			urlLabel: "Database URL",
+			chooseSQLite: "Choose a SQLite file…",
+			urlHint: "The tables are read on your computer only; the URL with its password is not sent anywhere or stored.",
+			database: "Database",
+			language: "Code language",
+			package: "Namespace / package (C#, Kotlin, C++)",
+			previewBtn: "Tables and DDL",
+			generateBtn: "Generate code",
+			result: "Result",
+			tables: "Tables",
+			code: "Code",
+			emptyDDL: "-- the CREATE TABLE for the chosen database appears here",
+			emptyTables: "The tables appear here.",
+			emptyCode: "-- press “Generate code”",
+			copy: "Copy",
+			saveSQL: "Save .sql…",
+			saveMig: "dbEngine migration files…",
+			copyFile: "Copy file",
+			saveAll: "Save all files to a folder…",
+			ready: "Ready. Everything runs on your computer, offline.",
+			working: "Working…",
+			copied: "Copied",
+			noKey: "no primary key: insert and read only",
+			readDDL: n => `Done: ${n} table(s)`,
+			generated: (n, lang) => `Generated ${n} ${lang} file(s)`,
+			saved: p => `Saved: ${p}`,
+			opened: n => `Opened ${n}`,
+			needText: "Paste a design or CREATE TABLE statements",
+			designOnly: "The DDL for the database appears when the source is a design. For SQL and a live database see the Tables tab.",
+		},
+	};
+	const SAMPLES = {
+		design: `Project shop { database_type: 'PostgreSQL' }
+
+Enum order_status { new  paid  shipped }
+
+Table customers {
+  id int [pk, increment]
+  email varchar(255) [not null, unique]
+  created_at timestamptz [not null, default: \`now()\`]
+}
+
+Table orders {
+  id bigint [pk, increment]
+  customer_id int [not null, ref: > customers.id]
+  status order_status [not null, default: 'new']
+  total decimal(12,2) [not null, default: 0]
+}`,
+		ddl: `CREATE TABLE customers (
+    id serial PRIMARY KEY,
+    email varchar(255) NOT NULL UNIQUE,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE orders (
+    id bigserial PRIMARY KEY,
+    customer_id integer NOT NULL REFERENCES customers (id),
+    total numeric(12,2) NOT NULL DEFAULT 0
+);`,
+	};
+
+	const $ = id => document.getElementById(id);
+	const api = () => (window.go && window.go.main && window.go.main.App) || null;
+	const state = {
+		lang: "ua",
+		source: "design",
+		texts: {design: SAMPLES.design, ddl: ""},
+		files: [],
+		current: 0,
+		ddl: "",
+		lastDesignDDL: false
+	};
+	const t = key => I18N[state.lang][key];
+
+	function setLang(lang) {
+		state.lang = lang === "en" ? "en" : "ua";
+		try {
+			localStorage.setItem("gomc-lang", state.lang);
+		} catch (_) {
+		}
+		document.documentElement.lang = state.lang === "en" ? "en" : "uk";
+		document.querySelectorAll("[data-i18n]").forEach(el => {
+			const v = t(el.dataset.i18n);
+			if (typeof v === "string") el.textContent = v;
+		});
+		document.querySelectorAll("[data-i18n-title]").forEach(el => el.title = t(el.dataset.i18nTitle));
+		document.querySelectorAll("[data-i18n-aria]").forEach(el => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
+		document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
+	}
+
+	function status(text, kind) {
+		const s = $("status");
+		s.textContent = text;
+		s.className = kind || "";
+		s.removeAttribute("data-i18n");
+	}
+
+	function setSource(src) {
+		state.texts[state.source] = $("text").value;
+		state.source = src;
+		document.querySelectorAll("[data-source]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.source === src)));
+		const isURL = src === "url";
+		$("text").hidden = isURL;
+		$("text-tools").hidden = isURL;
+		$("url-box").hidden = !isURL;
+		$("format-field").hidden = src !== "design";
+		if (!isURL) $("text").value = state.texts[src] || "";
+	}
+
+	function showOut(name) {
+		document.querySelectorAll("[data-out]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.out === name)));
+		["ddl", "tables", "code"].forEach(n => $("out-" + n).hidden = n !== name);
+	}
+
+	function input() {
+		return {
+			source: state.source, text: $("text").value, format: $("format").value, database: $("database").value,
+			url: $("url").value, language: $("language").value, package: $("package").value.trim(),
+		};
+	}
+
+	const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+	async function run(fn) {
+		if (!api()) return status("The desktop runtime is not available.", "err");
+		const inp = input();
+		if (inp.source !== "url" && !inp.text.trim()) return status(t("needText"), "err");
+		document.body.classList.add("busy");
+		document.querySelectorAll(".actions .btn").forEach(b => b.disabled = true);
+		status(t("working"));
+		try {
+			await fn(inp);
+		} catch (e) {
+			status(String(e && e.message || e), "err");
+		} finally {
+			document.body.classList.remove("busy");
+			document.querySelectorAll(".actions .btn").forEach(b => b.disabled = false);
+		}
+	}
+
+	function showDDL(ddl, fromDesign) {
+		state.ddl = ddl || "";
+		state.lastDesignDDL = !!fromDesign;
+		$("ddl").innerHTML = ddl ? esc(ddl) : `<span class="empty">${esc(t("designOnly"))}</span>`;
+		$("save-mig").hidden = !(fromDesign && $("database").value === "postgres");
+		$("save-ddl").disabled = $("copy-ddl").disabled = !ddl;
+	}
+
+	function showTables(tables) {
+		$("n-tables").textContent = tables.length ? tables.length : "";
+		$("tables").innerHTML = tables.map(tb => `<div class="tbl"><h4>${esc(tb.name)}</h4>${
+				tb.primaryKey && tb.primaryKey.length ? "" : `<div class="meta warn">${esc(t("noKey"))}</div>`}<ul>${
+				tb.columns.map(c => `<li><span${c.primary ? ' class="pk"' : ""}>${esc(c.name)}${c.nullable ? "" : " *"}</span><span>${esc(c.dbType)}${c.autoIncrement ? " ↑" : ""}</span></li>`).join("")
+		}</ul></div>`).join("");
+	}
+
+	function showFiles(files, ddl) {
+		state.files = files.slice();
+		if (ddl) state.files.unshift({path: "schema.sql", content: ddl});
+		state.current = state.files.length > 1 && ddl ? 1 : 0;
+		$("n-files").textContent = files.length || "";
+		renderFile();
+	}
+
+	function renderFile() {
+		$("files").innerHTML = state.files.map((f, i) => `<button data-file="${i}" aria-current="${i === state.current}">${esc(f.path)}</button>`).join("");
+		const f = state.files[state.current];
+		$("file").textContent = f ? f.content : "";
+	}
+
+	$("preview").onclick = () => run(async inp => {
+		const res = await api().Preview(inp);
+		showDDL(res.ddl, inp.source === "design");
+		showTables(res.tables || []);
+		if (inp.source === "url") $("database").value = res.database;
+		showOut(res.ddl ? "ddl" : "tables");
+		status(t("readDDL")(res.tables.length), "ok");
+	});
+
+	$("generate").onclick = () => run(async inp => {
+		const out = await api().Generate(inp), res = out.code;
+		showFiles(res.files || [], res.ddl);
+		showDDL(out.preview.ddl, inp.source === "design");
+		showTables(out.preview.tables || []);
+		if (inp.source === "url") $("database").value = res.database;
+		showOut("code");
+		status(t("generated")(res.files.length, res.language + " (" + res.library + ")"), "ok");
+	});
+
+	$("open").onclick = async () => {
+		if (!api()) return;
+		try {
+			const f = await api().OpenFile();
+			if (!f) return;
+			setSource(f.source);
+			$("text").value = f.text;
+			if (f.source === "design") $("format").value = f.format || "";
+			status(t("opened")(f.name), "ok");
+		} catch (e) {
+			status(String(e), "err");
+		}
+	};
+
+	$("choose-sqlite").onclick = async () => {
+		if (!api()) return;
+		try {
+			const u = await api().ChooseSQLite();
+			if (u) {
+				$("url").value = u;
+				$("database").value = "sqlite";
+			}
+		} catch (e) {
+			status(String(e), "err");
+		}
+	};
+
+	$("sample").onclick = () => {
+		$("text").value = SAMPLES[state.source] || "";
+		$("format").value = "";
+	};
+
+	async function copy(text) {
+		try {
+			await (window.runtime && window.runtime.ClipboardSetText ? window.runtime.ClipboardSetText(text) : navigator.clipboard.writeText(text));
+			status(t("copied"), "ok");
+		} catch (e) {
+			status(String(e), "err");
+		}
+	}
+
+	$("copy-ddl").onclick = () => copy(state.ddl);
+	$("copy-file").onclick = () => {
+		const f = state.files[state.current];
+		if (f) copy(f.content);
+	};
+
+	async function save(promise) {
+		try {
+			const p = await promise;
+			if (p) status(t("saved")(p), "ok");
+		} catch (e) {
+			status(String(e), "err");
+		}
+	}
+
+	$("save-ddl").onclick = () => api() && save(api().SaveDDL(state.ddl, $("database").value));
+	$("save-mig").onclick = () => api() && save(api().SaveMigrations($("text").value, $("format").value));
+	$("save-all").onclick = () => {
+		if (!api() || !state.files.length) return;
+		const own = state.files.filter(f => f.path !== "schema.sql");
+		save(api().SaveFiles(own, state.files.length !== own.length ? state.ddl : ""));
+	};
+
+	$("files").onclick = e => {
+		const b = e.target.closest("[data-file]");
+		if (b) {
+			state.current = +b.dataset.file;
+			renderFile();
+		}
+	};
+	document.querySelectorAll("[data-source]").forEach(b => b.onclick = () => setSource(b.dataset.source));
+	document.querySelectorAll("[data-out]").forEach(b => b.onclick = () => showOut(b.dataset.out));
+	document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => setLang(b.dataset.lang));
+	document.querySelectorAll("[data-url]").forEach(el => el.onclick = e => {
+		e.preventDefault();
+		api() && api().OpenURL(el.dataset.url);
+	});
+	$("database").onchange = () => {
+		$("save-mig").hidden = !(state.lastDesignDDL && $("database").value === "postgres");
+	};
+	$("text").addEventListener("keydown", e => {
+		if (e.key === "Tab" && !e.shiftKey) {
+			e.preventDefault();
+			document.execCommand("insertText", false, "  ");
+		}
+		if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+			e.preventDefault();
+			$("generate").click();
+		}
+	});
+
+	let lang = null;
+	try {
+		lang = localStorage.getItem("gomc-lang");
+	} catch (_) {
+	}
+	setLang(lang || (/^(uk|ru)\b/i.test(navigator.language || "") ? "ua" : "en"));
+	$("text").value = SAMPLES.design;
+	showDDL("", false);
+	$("ddl").innerHTML = `<span class="empty">${esc(t("emptyDDL"))}</span>`;
+	$("save-ddl").disabled = $("copy-ddl").disabled = true;
+	window.addEventListener("load", async () => {
+		if (!api()) return;
+		$("version").textContent = "v" + await api().Version();
+		const demo = new URLSearchParams(await api().Demo());
+		if (!demo.toString()) return;
+		if (demo.get("lang")) setLang(demo.get("lang"));
+		if (demo.get("source")) setSource(demo.get("source"));
+		["url", "database", "language", "package", "format"].forEach(k => demo.has(k) && ($(k).value = demo.get(k)));
+		if (demo.get("text")) $("text").value = demo.get("text");
+		if (demo.get("run")) {
+			$(demo.get("run")).click();
+			await new Promise(r => setTimeout(r, 2500));
+		}
+		if (demo.get("tab")) showOut(demo.get("tab"));
+		if (demo.get("file")) {
+			const i = state.files.findIndex(f => f.path === demo.get("file"));
+			if (i >= 0) {
+				state.current = i;
+				renderFile();
+			}
+		}
+	});
+</script>
+</body>
+</html>

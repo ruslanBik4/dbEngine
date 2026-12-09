@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "dbengine-codegen",
+  "outputfilename": "dbengine-codegen",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dir": "frontend",
+  "author": {
+    "name": "Guild of Modern Crafts",
+    "email": "gomc.official@gmail.com"
+  },
+  "info": {
+    "companyName": "Guild of Modern Crafts",
+    "productName": "dbEngine codegen",
+    "productVersion": "1.2.29",
+    "copyright": "© 2026 Guild of Modern Crafts",
+    "comments": "Database design and DDL to data-access code"
+  }
+}

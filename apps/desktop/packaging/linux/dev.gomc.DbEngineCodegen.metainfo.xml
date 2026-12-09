@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+    <id>dev.gomc.DbEngineCodegen</id>
+    <name>dbEngine codegen</name>
+    <summary>Turn database designs and DDL into data-access code</summary>
+    <summary xml:lang="uk">Код доступу до бази даних із дизайну, DDL або живої бази</summary>
+    <developer id="dev.gomc">
+        <name>Guild of Modern Crafts</name>
+        <name xml:lang="uk">Артель сучасних ремесел</name>
+    </developer>
+    <metadata_license>CC0-1.0</metadata_license>
+    <project_license>GPL-3.0-only</project_license>
+    <description>
+        <p>dbEngine codegen reads a database design written in DBML (dbdiagram.io), Mermaid erDiagram, Prisma or D2,
+            CREATE TABLE statements, or the tables of a live database, and writes the code that works with them.
+        </p>
+        <ul>
+            <li>CREATE TABLE statements written for PostgreSQL, MySQL, MariaDB, SQLite or Oracle, with each database's
+                own types, keys and auto-increment columns
+            </li>
+            <li>Models and repositories in C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (DB-API)
+            </li>
+            <li>A preview of every table: types, nullability, primary and unique keys</li>
+            <li>Migration files for the dbEngine Go library</li>
+        </ul>
+        <p>Everything runs on your computer. The app sends nothing to the internet; it connects only to the databases
+            you point it at.
+        </p>
+        <p xml:lang="uk">dbEngine codegen читає дизайн бази даних у DBML (dbdiagram.io), Mermaid erDiagram, Prisma чи
+            D2, інструкції CREATE TABLE або таблиці живої бази і пише код для роботи з ними. Усе працює на вашому
+            комп'ютері.
+        </p>
+    </description>
+    <launchable type="desktop-id">dev.gomc.DbEngineCodegen.desktop</launchable>
+    <url type="homepage">https://gomc.dev/codegen.html</url>
+    <url type="bugtracker">https://github.com/ruslanBik4/dbEngine/issues</url>
+    <url type="vcs-browser">https://github.com/ruslanBik4/dbEngine</url>
+    <url type="help">https://github.com/ruslanBik4/dbEngine/blob/master/docs/desktop-app.md</url>
+    <url type="contact">https://gomc.dev/codegen.html#contact</url>
+    <screenshots>
+        <screenshot type="default">
+            <caption>Code generated from a DBML design</caption>
+            <image>
+                https://raw.githubusercontent.com/ruslanBik4/dbEngine/master/apps/desktop/packaging/screenshots/code-en.png
+            </image>
+        </screenshot>
+        <screenshot>
+            <caption>Tables read from a live database</caption>
+            <image>
+                https://raw.githubusercontent.com/ruslanBik4/dbEngine/master/apps/desktop/packaging/screenshots/tables-en.png
+            </image>
+        </screenshot>
+        <screenshot>
+            <caption>CREATE TABLE for MySQL made from a design</caption>
+            <image>
+                https://raw.githubusercontent.com/ruslanBik4/dbEngine/master/apps/desktop/packaging/screenshots/ddl-en.png
+            </image>
+        </screenshot>
+    </screenshots>
+    <categories>
+        <category>Development</category>
+        <category>Database</category>
+    </categories>
+    <keywords>
+        <keyword>database</keyword>
+        <keyword>SQL</keyword>
+        <keyword>DDL</keyword>
+        <keyword>DBML</keyword>
+        <keyword>code generator</keyword>
+    </keywords>
+    <branding>
+        <color type="primary" scheme_preference="light">#b5cbee</color>
+        <color type="primary" scheme_preference="dark">#0a1c3b</color>
+    </branding>
+    <content_rating type="oars-1.1"/>
+    <supports>
+        <control>pointing</control>
+        <control>keyboard</control>
+    </supports>
+    <requires>
+        <display_length compare="ge">768</display_length>
+    </requires>
+    <releases>
+        <release version="1.2.29" date="2026-12-10">
+            <description>
+                <p>First release: designs (DBML, Mermaid, Prisma, D2), DDL and live databases to DDL and code in five
+                    languages.
+                </p>
+            </description>
+        </release>
+    </releases>
+</component>
