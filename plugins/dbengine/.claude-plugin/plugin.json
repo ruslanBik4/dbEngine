@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "dbengine",
   "displayName": "dbEngine",
-  "version": "1.2.25",
+  "version": "1.2.28",
   "description": "Database-first toolkit: turn DBML, Mermaid, Prisma or D2 designs into CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, read live database schemas, and generate data-access code in C#, Rust, Kotlin, C++ and Python that uses each database's own types and SQL.",
   "author": {
     "name": "Ruslan Bikchentaev",
