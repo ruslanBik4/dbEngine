@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "dbengine",
+  "displayName": "dbEngine",
+  "version": "1.2.25",
+  "description": "Database-first toolkit: turn DBML, Mermaid, Prisma or D2 designs into CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, read live database schemas, and generate data-access code in C#, Rust, Kotlin, C++ and Python that uses each database's own types and SQL.",
+  "author": {
+    "name": "Ruslan Bikchentaev",
+    "email": "gomc.official@gmail.com",
+    "url": "https://github.com/ruslanBik4"
+  },
+  "homepage": "https://github.com/ruslanBik4/dbEngine/blob/master/docs/claude-plugin.md",
+  "repository": "https://github.com/ruslanBik4/dbEngine",
+  "license": "GPL-3.0",
+  "keywords": [
+    "database",
+    "sql",
+    "ddl",
+    "dbml",
+    "mermaid",
+    "prisma",
+    "d2",
+    "codegen",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "oracle",
+    "go",
+    "migrations"
+  ],
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "proxy.golang.org"
+    ]
+  }
+}

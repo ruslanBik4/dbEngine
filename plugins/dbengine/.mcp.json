@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "dbengine": {
+      "command": "sh",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/dbengine-mcp.sh"
+      ]
+    }
+  }
+}

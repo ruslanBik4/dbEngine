@@ -1,0 +1,47 @@
+name: release dbengine-mcp
+
+# Builds cmd/dbengine-mcp for the Claude plugin on every version tag and
+# attaches the binaries and their SHA256SUMS to the GitHub release of the tag.
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build, such as v1.2.25"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build
+        run: |
+          mkdir dist
+          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            os=${target%/*} arch=${target#*/} ext=""
+            [ "$os" = windows ] && ext=.exe
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=$TAG" \
+              -o "dist/dbengine-mcp_${os}_${arch}${ext}" ./cmd/dbengine-mcp
+          done
+          (cd dist && sha256sum dbengine-mcp_* > SHA256SUMS)
+      - name: smoke test
+        run: echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | dist/dbengine-mcp_linux_amd64 | grep -q design_to_ddl
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "dbEngine $TAG"
+          gh release upload "$TAG" dist/* --clobber

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "dbengine",
+  "owner": {
+    "name": "Ruslan Bikchentaev",
+    "email": "gomc.official@gmail.com",
+    "url": "https://github.com/ruslanBik4"
+  },
+  "metadata": {
+    "description": "dbEngine plugins for Claude Code: database design to DDL and data-access code"
+  },
+  "plugins": [
+    {
+      "name": "dbengine",
+      "source": "./plugins/dbengine",
+      "description": "Database design (DBML, Mermaid, Prisma, D2) to CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite and Oracle; live schema reading; data-access code in C#, Rust, Kotlin, C++ and Python.",
+      "category": "database",
+      "tags": [
+        "database",
+        "sql",
+        "codegen",
+        "dbml",
+        "go"
+      ]
+    }
+  ]
+}
