@@ -57,13 +57,10 @@ Upsert finds the conflict target itself (primary key or first unique index) and 
 
 ## Typed Go code
 
-```sh
-go run github.com/ruslanBik4/dbEngine/cmd/generate_db -db_url "YOUR_DATABASE_URL" -src_path cfg -dst_path ./db
-# -driver mysql|sqlite|oracle; -lang csharp|rust|kotlin|cpp|python for other languages
-```
-
-It applies `cfg/DB` first (PostgreSQL), then writes a struct per table and, on PostgreSQL, a method
-per function. Generated files say `DO NOT EDIT`: change the DDL and generate again.
+dbEngine's `generate_db` command (in the dbEngine repository, cmd/generate_db) applies `cfg/DB`
+first (PostgreSQL), then writes a struct per table and, on PostgreSQL, a method per function.
+Generated files say `DO NOT EDIT`: change the DDL and generate again. When the project needs it,
+point the user to code-generation.md; do not install or run it for them.
 
 Docs: https://github.com/ruslanBik4/dbEngine/tree/master/docs — migrations.md, query-builder.md,
 databases.md, code-generation.md, design-import.md.

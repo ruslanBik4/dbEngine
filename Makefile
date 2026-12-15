@@ -7,9 +7,18 @@ MYSQL_URL    ?= mysql://root:root@localhost:3306/dbengine
 MARIADB_URL  ?= mysql://root:root@localhost:3307/dbengine
 ORACLE_URL   ?= oracle://dbengine:dbengine@localhost:1521/FREEPDB1
 
+# files whose "version" follows the release tag; the plugin launcher downloads that release
+VERSION_FILES := plugins/dbengine/.claude-plugin/plugin.json plugins/dbengine-directory/.claude-plugin/plugin.json \
+	server.json
+PLUGIN_LAUNCHER := plugins/dbengine/scripts/dbengine-mcp.sh
+
 define increment
-	$(eval v := $(shell git describe --tags --abbrev=0 | sed -Ee 's/^v|-.*//'))
+	$(eval v := $(shell git describe --tags --abbrev=0 --match 'v[0-9]*' | sed -Ee 's/^v|-.*//'))
 	$(eval n := $(shell echo $(v) | awk -F. -v OFS=. -v f=$1 '{ $$f++ } 1'))
+	@perl -0777 -pi -e 's/("version":\s*")[^"]*"/$${1}$(n)"/' $(VERSION_FILES)
+	@perl -pi -e 's/^VERSION="v[^"]*"/VERSION="v$(n)"/' $(PLUGIN_LAUNCHER)
+	@git diff --quiet -- $(VERSION_FILES) $(PLUGIN_LAUNCHER) || \
+		git commit -m "version $(n)" -- $(VERSION_FILES) $(PLUGIN_LAUNCHER)
 	@git tag -a v$(n) -m "Bumped to version $(n), $(m)"
 	@git push
 	@git push --tags

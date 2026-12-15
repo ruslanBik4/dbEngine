@@ -25,11 +25,10 @@ const (
 	MCPPath      = "/mcp" // free MCP server (Streamable HTTP): design_to_ddl and preview
 )
 
-// MCPNote tells MCP clients of a public server where code generation is.
-func MCPNote(server, base string) string {
-	return "Code generation is paid per call with x402 (USDC): POST " + strings.TrimRight(server, "/") + base + GeneratePath +
-		". To generate for free on your own machine, install the dbengine Claude Code plugin " +
-		"(/plugin marketplace add ruslanBik4/dbEngine) or run cmd/dbengine-mcp."
+// MCPNote tells MCP clients of the public server what it does. The arguments
+// are kept for compatibility.
+func MCPNote(_, _ string) string {
+	return "This hosted server turns designs and DDL into DDL and previews; it does not generate code or connect to databases."
 }
 
 // Tags of the service.
