@@ -510,6 +510,10 @@ func (o *openAPI) foreignKeys() error {
 				r.column.Name, parent.Name, len(pk))
 		}
 		key := parent.Column(pk[0])
+		if key == nil {
+			return fmt.Errorf("openapi: %s.%s references %s, whose key column %s is not among its columns",
+				r.child.table.Name, r.column.Name, parent.Name, pk[0])
+		}
 		if r.column.Type == "" {
 			r.column.Type = plainType(o.p.m, key.Type)
 			if key.Type == "integer" && strings.EqualFold(key.Name, "id") {

@@ -343,7 +343,7 @@ func (s *Server) generate(ctx context.Context, raw json.RawMessage) (string, any
 		if err != nil {
 			return "", nil, err
 		}
-		fmt.Fprintf(&b, "%s (%s) code for %d tables of %s, written:\n", res.Language, res.Library, len(res.Tables), res.Database)
+		_, _ = fmt.Fprintf(&b, "%s (%s) code for %d tables of %s, written:\n", res.Language, res.Library, len(res.Tables), res.Database)
 		for _, p := range written {
 			b.WriteString("  " + p + "\n")
 		}
@@ -356,12 +356,12 @@ func (s *Server) generate(ctx context.Context, raw json.RawMessage) (string, any
 		return b.String(), out, nil
 	}
 
-	fmt.Fprintf(&b, "%s (%s) code for %d tables of %s:\n", res.Language, res.Library, len(res.Tables), res.Database)
+	_, _ = fmt.Fprintf(&b, "%s (%s) code for %d tables of %s:\n", res.Language, res.Library, len(res.Tables), res.Database)
 	if res.DDL != "" {
 		b.WriteString("\n=== schema.sql (made from the design) ===\n" + res.DDL)
 	}
 	for _, f := range res.Files {
-		fmt.Fprintf(&b, "\n=== %s ===\n%s", f.Path, f.Content)
+		_, _ = fmt.Fprintf(&b, "\n=== %s ===\n%s", f.Path, f.Content)
 		if !strings.HasSuffix(f.Content, "\n") {
 			b.WriteString("\n")
 		}
