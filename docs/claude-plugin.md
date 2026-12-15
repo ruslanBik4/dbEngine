@@ -92,6 +92,25 @@ srv := mcpserver.New(mcpserver.Options{Version: "1.0", Root: projectDir, ReadSch
 http.Handle("/mcp", srv)
 ```
 
+## gozaurus backend generator plugin
+
+The same marketplace has a second plugin, [plugins/gozaurus-backend](../plugins/gozaurus-backend),
+for the gozaurus backend generator at gomc.dev. It turns a design (the formats above, PostgreSQL
+DDL or an Excel workbook) into a Go backend on httpgo: a REST API, passkey sign-in, admin pages,
+PostgreSQL and Docker. You get it as a zip or hosted at `<name>.gomc.dev`.
+
+```text
+/plugin install gozaurus-backend@dbengine
+```
+
+- It connects to the hosted MCP server `https://gomc.dev/api/backend/mcp` (`backend_preview`,
+  free).
+- Its skill and commands (`preview`, `source`, `deploy`, `manage`) write the request and show
+  the price. The paid call is a command the user runs with
+  [`x402-call`](../x402pay/cmd/x402-call), which accepts `-o` for the whole answer, `-max` for
+  prices above the SDK's $1 limit, and `-H` for the manage token of a deploy.
+- Claude never handles the wallet key.
+
 ## Releasing a plugin version
 
 1. Bump `"version"` in `plugins/dbengine/.claude-plugin/plugin.json` and `VERSION` in

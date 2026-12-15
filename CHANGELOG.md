@@ -6,6 +6,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added: the gozaurus-backend plugin; x402-call can buy
+
+- `plugins/gozaurus-backend`, the second plugin of this marketplace: Go backends from a design
+  with the gozaurus backend generator at gomc.dev. It connects to the hosted MCP server (`backend_preview`). Its skill
+  `backend-generator` and the commands `preview`, `source`,
+  `deploy` and `manage` cover writing the request, paying with x402 and handling a hosted
+  backend. Claude never handles the wallet key.
+- `x402pay/cmd/x402-call`:
+    - `-o file` writes the whole answer (a zip, JSON); without it, the start is printed as before
+    - `-max '$3'` allows a payment above the x402 SDK's default limit of $1
+    - `-H "Name: value"` adds headers (the manage token of a deploy)
+    - `-timeout` sets how long to wait for the answer
+    - tested against the paywall with a $3 route: refused without `-max`, paid once with it
+
 ### Added: draw.io, PlantUML and OpenAPI designs
 
 - `generators/design` reads three more formats; `design.Formats` lists all seven, and

@@ -7,7 +7,7 @@
     "url": "https://github.com/ruslanBik4"
   },
   "metadata": {
-    "description": "dbEngine plugins for Claude Code: database design to DDL and data-access code"
+    "description": "dbEngine plugins for Claude Code: database design to DDL and data-access code, and Go backends from a design"
   },
   "plugins": [
     {
@@ -21,6 +21,19 @@
         "codegen",
         "dbml",
         "go"
+      ]
+    },
+    {
+      "name": "gozaurus-backend",
+      "source": "./plugins/gozaurus-backend",
+      "description": "A Go backend from a database design (DBML, Mermaid, Prisma, D2, draw.io, PlantUML, OpenAPI, PostgreSQL DDL, Excel): REST API, passkey sign-in, admin pages, PostgreSQL and Docker, as a zip or hosted at <name>.gomc.dev; free preview, paid with x402.",
+      "category": "development",
+      "tags": [
+        "backend",
+        "rest-api",
+        "golang",
+        "postgresql",
+        "x402"
       ]
     }
   ]

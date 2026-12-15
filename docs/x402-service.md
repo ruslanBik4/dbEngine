@@ -208,6 +208,10 @@ codegen.example.com {
    It prints the status, the settlement (transaction hash) and the Bazaar indexing result from
    the `EXTENSION-RESPONSES` header.
 
+   `-body file.json` sends another request, `-o file` writes the whole answer (a zip, JSON),
+   `-max '$3'` allows a price above the x402 SDK's default limit of $1, and `-H "Name: value"`
+   adds a header (a manage token: `-H "Authorization: Bearer ..."`).
+
 3. **CDP keys.** Create an API key at [cdp.coinbase.com](https://cdp.coinbase.com) and set
    `CDP_API_KEY_ID` / `CDP_API_KEY_SECRET`. The server then uses the CDP facilitator
    (`https://api.cdp.coinbase.com/platform/v2/x402`), signing each call with a short-lived JWT.
