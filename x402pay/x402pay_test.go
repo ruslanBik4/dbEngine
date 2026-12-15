@@ -148,7 +148,7 @@ func post(t *testing.T, c *http.Client, url, body string) (int, http.Header, str
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var b bytes.Buffer
 	_, _ = b.ReadFrom(resp.Body)
 

@@ -26,7 +26,7 @@ modules:
   - name: dbengine-codegen
     buildsystem: simple
     build-commands:
-      - cd apps/desktop && go build -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=1.2.29" -o dbengine-codegen .
+      - cd apps/desktop && go build -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=1.2.34" -o dbengine-codegen .
       - install -Dm755 apps/desktop/dbengine-codegen /app/bin/dbengine-codegen
       - install -Dm644 apps/desktop/packaging/linux/dev.gomc.DbEngineCodegen.desktop /app/share/applications/dev.gomc.DbEngineCodegen.desktop
       - install -Dm644 apps/desktop/packaging/linux/dev.gomc.DbEngineCodegen.metainfo.xml /app/share/metainfo/dev.gomc.DbEngineCodegen.metainfo.xml
@@ -34,8 +34,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/ruslanBik4/dbEngine.git
-        tag: v1.2.29
-        commit: COMMIT_OF_v1.2.29      # fill in after tagging: git rev-parse v1.2.29^{commit}
+        tag: v1.2.34
+        commit: COMMIT_OF_v1.2.34      # fill in after tagging: git rev-parse v1.2.34^{commit}
       # Go itself: dbEngine needs Go 1.27, newer than the SDK extension may offer
       - type: archive
         only-arches: [ x86_64 ]
@@ -48,6 +48,6 @@ modules:
         sha256: 6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
         dest: go
       - type: archive
-        url: https://github.com/ruslanBik4/dbEngine/releases/download/v1.2.29/dbengine-codegen-vendor.tar.gz
+        url: https://github.com/ruslanBik4/dbEngine/releases/download/v1.2.34/dbengine-codegen-vendor.tar.gz
         sha256: SHA256_OF_THE_VENDOR_ARCHIVE   # from the release's SHA256SUMS-desktop
         dest: apps/desktop/vendor

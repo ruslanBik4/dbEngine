@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/pkg/errors"
+	"github.com/ruslanBik4/logs"
 
 	"github.com/ruslanBik4/gotools/typesExt"
 
@@ -37,7 +38,11 @@ func runEach(ctx context.Context, db Querier, driver Driver, each dbEngine.FncEa
 	if err != nil {
 		return errors.Wrap(err, query)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqldb: close rows")
+		}
+	}()
 
 	columns, err := resultColumns(driver, rows)
 	if err != nil {
@@ -109,7 +114,11 @@ func scanEach(ctx context.Context, db Querier, driver Driver, each func() error,
 	if err != nil {
 		return errors.Wrap(err, query)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqldb: close rows")
+		}
+	}()
 
 	columns, err := resultColumns(driver, rows)
 	if err != nil {
@@ -149,7 +158,11 @@ func selectOne(ctx context.Context, db Querier, driver Driver, dest any, query s
 	if err != nil {
 		return errors.Wrap(err, query)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqldb: close rows")
+		}
+	}()
 
 	columns, err := resultColumns(driver, rows)
 	if err != nil {

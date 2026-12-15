@@ -63,7 +63,7 @@ func post(t *testing.T, url string, body any) (int, map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var res map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&res)
 

@@ -23,7 +23,7 @@ func Apply(ctx context.Context, url string) error {
 	if err := conn.InitConn(ctx, url); err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	for _, statement := range strings.Split(ddl, ";") {
 		if strings.TrimSpace(stripComments(statement)) == "" {

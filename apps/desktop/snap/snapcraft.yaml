@@ -3,7 +3,7 @@
 name: dbengine-codegen
 title: dbEngine codegen
 base: core24
-version: '1.2.29'
+version: '1.2.34'
 summary: Turn database designs and DDL into data-access code
 description: |
   dbEngine codegen reads a database design written in DBML (dbdiagram.io),

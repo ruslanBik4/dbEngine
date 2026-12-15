@@ -208,7 +208,7 @@ func (pe *plantEntity) close() {
 	}
 }
 
-func plantField(p *mermaidParser, pe *plantEntity, line string, n int) error {
+func plantField(_ *mermaidParser, pe *plantEntity, line string, n int) error {
 	if regPumlSeparator.MatchString(line) {
 		pe.sep = true
 		return nil

@@ -30,6 +30,8 @@ import (
 
 	driver "github.com/go-sql-driver/mysql"
 
+	"github.com/ruslanBik4/logs"
+
 	"github.com/ruslanBik4/gotools/typesExt"
 
 	"github.com/ruslanBik4/dbEngine/dbEngine"
@@ -113,7 +115,11 @@ func (Driver) Tables(ctx context.Context, db sqldb.Querier) ([]sqldb.TableInfo, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "mysql: close rows")
+		}
+	}()
 
 	var list []sqldb.TableInfo
 	for rows.Next() {
@@ -169,7 +175,11 @@ func readColumns(ctx context.Context, db sqldb.Querier, table string) ([]sqldb.C
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "mysql: close rows")
+		}
+	}()
 
 	var list []sqldb.ColumnInfo
 	for rows.Next() {
@@ -199,7 +209,11 @@ func readIndexes(ctx context.Context, db sqldb.Querier, table string) (dbEngine.
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "mysql: close rows")
+		}
+	}()
 
 	var list dbEngine.Indexes
 	for rows.Next() {
@@ -229,7 +243,11 @@ func readForeignKeys(ctx context.Context, db sqldb.Querier, t *sqldb.TableInfo) 
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "mysql: close rows")
+		}
+	}()
 
 	for rows.Next() {
 		var column string

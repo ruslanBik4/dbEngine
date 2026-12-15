@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 
 	"github.com/pkg/errors"
+	"github.com/ruslanBik4/logs"
 
 	"github.com/ruslanBik4/dbEngine/dbEngine"
 )
@@ -184,7 +185,11 @@ func (c *Conn) SelectAndPerformRaw(ctx context.Context, each dbEngine.FncRawRow,
 	if err != nil {
 		return errors.Wrap(err, query)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqldb: close rows")
+		}
+	}()
 
 	columns, err := resultColumns(c.driver, rows)
 	if err != nil {

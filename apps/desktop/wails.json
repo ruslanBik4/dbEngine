@@ -12,7 +12,7 @@
   "info": {
     "companyName": "Guild of Modern Crafts",
     "productName": "dbEngine codegen",
-    "productVersion": "1.2.29",
+    "productVersion": "1.2.34",
     "copyright": "© 2026 Guild of Modern Crafts",
     "comments": "Database design and DDL to data-access code"
   }

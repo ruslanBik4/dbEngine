@@ -40,7 +40,8 @@ func main() {
 	bodyFile := flag.String("body", "", "file with the JSON body; default: the codegen example request")
 	flag.Parse()
 	if err := run(*url, *bodyFile); err != nil {
-		fmt.Fprintln(os.Stderr, "x402-call:", err)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintln(os.Stderr, "x402-call:", err) //nolint:errcheck
 		os.Exit(1)
 	}
 }
@@ -77,7 +78,7 @@ func run(url, bodyFile string) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	answer, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return err

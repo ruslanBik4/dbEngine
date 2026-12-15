@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/xuri/excelize/v2"
+
+	"github.com/ruslanBik4/logs"
 )
 
 // readXLSX reads an Office Open XML workbook (.xlsx, .xlsm, .xltx, .xltm).
@@ -19,7 +21,11 @@ func readXLSX(data []byte, password string) (*Workbook, error) {
 		}
 		return nil, fmt.Errorf("open xlsx: %w", err)
 	}
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			logs.ErrorLog(err, "excel: close xlsx file")
+		}
+	}()
 
 	date1904 := false
 	if p, err := f.GetWorkbookProps(); err == nil && p.Date1904 != nil {

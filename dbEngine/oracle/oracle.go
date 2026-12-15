@@ -29,6 +29,7 @@ import (
 	"go/types"
 	"strings"
 
+	"github.com/ruslanBik4/logs"
 	_ "github.com/sijms/go-ora/v2" // registers the "oracle" database/sql driver
 
 	"github.com/ruslanBik4/gotools/typesExt"
@@ -101,7 +102,11 @@ func (d Driver) Tables(ctx context.Context, db sqldb.Querier) ([]sqldb.TableInfo
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "oracle: close rows")
+		}
+	}()
 
 	var list []sqldb.TableInfo
 	for rows.Next() {
@@ -155,7 +160,11 @@ func (d Driver) readColumns(ctx context.Context, db sqldb.Querier, table string)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "oracle: close rows")
+		}
+	}()
 
 	var list []sqldb.ColumnInfo
 	for rows.Next() {
@@ -194,7 +203,11 @@ func (d Driver) readIndexes(ctx context.Context, db sqldb.Querier, table string)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "oracle: close rows")
+		}
+	}()
 
 	var list dbEngine.Indexes
 	for rows.Next() {
@@ -221,7 +234,11 @@ func (d Driver) readForeignKeys(ctx context.Context, db sqldb.Querier, t *sqldb.
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "oracle: close rows")
+		}
+	}()
 
 	for rows.Next() {
 		var column string

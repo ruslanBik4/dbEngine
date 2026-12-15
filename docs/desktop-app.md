@@ -99,7 +99,7 @@ the text below).
    it gives into `https://gomc.dev/.well-known/org.flathub.VerifiedApps.txt` (in `www/` of
    gozaurus). The `dev.gomc.` prefix of the app ID belongs to that domain.
 2. After tagging, fill in two values of `apps/desktop/packaging/flatpak/dev.gomc.DbEngineCodegen.yml`:
-   `commit` (`git rev-parse v1.2.29^{commit}`) and the `sha256` of
+   `commit` (`git rev-parse v1.2.34^{commit}`) and the `sha256` of
    `dbengine-codegen-vendor.tar.gz` (from `SHA256SUMS-desktop`).
 3. Check it locally on any Linux:
    ```sh

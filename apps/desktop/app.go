@@ -22,7 +22,7 @@ import (
 	"github.com/ruslanBik4/dbEngine/livedb"
 )
 
-// version is set by release builds: -ldflags "-X main.version=1.2.29".
+// version is set by release builds: -ldflags "-X main.version=1.2.34".
 var version = "dev"
 
 // limits of a desktop: bigger than those of the public API

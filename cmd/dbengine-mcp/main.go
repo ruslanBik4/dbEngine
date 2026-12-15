@@ -36,7 +36,7 @@ import (
 	"github.com/ruslanBik4/logs"
 )
 
-// version is set by release builds: -ldflags "-X main.version=v1.2.25".
+// version is set by release builds: -ldflags "-X main.version=v1.2.34".
 var version string
 
 var (
@@ -74,14 +74,16 @@ func main() {
 	defer stop()
 
 	if *fHTTP != "" {
-		fmt.Fprintf(os.Stderr, "dbengine-mcp %s: MCP over HTTP at http://%s/\n", version, *fHTTP)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintf(os.Stderr, "dbengine-mcp %s: MCP over HTTP at http://%s/\n", version, *fHTTP) //nolint:errcheck
 		srv := &http.Server{Addr: *fHTTP, Handler: server}
 		go func() {
 			<-ctx.Done()
 			_ = srv.Close()
 		}()
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			fmt.Fprintln(os.Stderr, err)
+			//goland:noinspection GoUnhandledErrorResult
+			fmt.Fprintln(os.Stderr, err) //nolint:errcheck
 			os.Exit(1)
 		}
 		return
@@ -90,12 +92,14 @@ func main() {
 	// stdout carries the protocol: everything else that prints goes to stderr
 	out, err := protocolOutput()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dbengine-mcp:", err)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintln(os.Stderr, "dbengine-mcp:", err) //nolint:errcheck
 		os.Exit(1)
 	}
 	logs.SetStatus(false)
 	if err := server.ServeStdio(ctx, os.Stdin, out); err != nil && ctx.Err() == nil {
-		fmt.Fprintln(os.Stderr, "dbengine-mcp:", err)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintln(os.Stderr, "dbengine-mcp:", err) //nolint:errcheck
 		os.Exit(1)
 	}
 }

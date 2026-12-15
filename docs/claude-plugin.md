@@ -96,7 +96,7 @@ http.Handle("/mcp", srv)
 
 1. Bump `"version"` in `plugins/dbengine/.claude-plugin/plugin.json` and `VERSION` in
    `plugins/dbengine/scripts/dbengine-mcp.sh` to the next tag.
-2. Tag the commit (`git tag v1.2.26 && git push --tags`). The `release dbengine-mcp` workflow
+2. Tag the commit (`git tag v1.2.34 && git push --tags`). The `release dbengine-mcp` workflow
    builds the six binaries, smoke-tests one and attaches them with `SHA256SUMS` to the release.
 3. Users get the new version with `/plugin marketplace update dbengine`.
 

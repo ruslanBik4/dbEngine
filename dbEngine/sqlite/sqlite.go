@@ -31,6 +31,7 @@ import (
 	"modernc.org/sqlite"
 
 	"github.com/ruslanBik4/gotools/typesExt"
+	"github.com/ruslanBik4/logs"
 
 	"github.com/ruslanBik4/dbEngine/dbEngine"
 	"github.com/ruslanBik4/dbEngine/dbEngine/sqldb"
@@ -140,7 +141,11 @@ func (Driver) Tables(ctx context.Context, db sqldb.Querier) ([]sqldb.TableInfo, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqlite: close rows")
+		}
+	}()
 
 	var list []sqldb.TableInfo
 	for rows.Next() {
@@ -185,7 +190,11 @@ func readColumns(ctx context.Context, db sqldb.Querier, table, ddl string) ([]sq
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqlite: close rows")
+		}
+	}()
 
 	var (
 		list []sqldb.ColumnInfo
@@ -245,7 +254,11 @@ func readIndexes(ctx context.Context, db sqldb.Querier, table string) (dbEngine.
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqlite: close rows")
+		}
+	}()
 
 	var list dbEngine.Indexes
 	for rows.Next() {
@@ -275,7 +288,11 @@ func readForeignKeys(ctx context.Context, db sqldb.Querier, t *sqldb.TableInfo) 
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			logs.ErrorLog(err, "sqlite: close rows")
+		}
+	}()
 
 	for rows.Next() {
 		var column string

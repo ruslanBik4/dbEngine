@@ -136,9 +136,9 @@ documents x402scan and agentcash read to discover paid routes.
 same commit; `x402pay/go.mod` requires the dbEngine version of that commit:
 
 ```sh
-git tag v1.2.25 && git tag x402pay/v0.1.1 && git push --tags
+git tag v1.2.34 && git tag x402pay/v0.1.1 && git push --tags
 # in the module that uses it (gozaurus):
-go get github.com/ruslanBik4/dbEngine@v1.2.25 github.com/ruslanBik4/dbEngine/x402pay@v0.1.1
+go get github.com/ruslanBik4/dbEngine@v1.2.34 github.com/ruslanBik4/dbEngine/x402pay@v0.1.1
 ```
 
 ## Configuration

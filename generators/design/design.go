@@ -329,7 +329,7 @@ type sqlType struct {
 	fixedChar bool
 }
 
-var regTypeArgs = regexp.MustCompile(`^\s*([^(\[]+?)\s*(?:\(\s*(\d+|max)?\s*(?:,\s*(\d+))?\s*\))?\s*((?:\[\s*\])*)\s*$`)
+var regTypeArgs = regexp.MustCompile(`^\s*([^(\[]+?)\s*(?:\(\s*(\d+|max)?\s*(?:,\s*(\d+))?\s*\))?\s*((?:\[\s*])*)\s*$`)
 
 var typeWords = map[string]schema.Type{
 	"text": schema.Text, "string": schema.Text, "str": schema.Text, "varchar": schema.Text, "character varying": schema.Text,

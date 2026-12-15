@@ -12,12 +12,15 @@ import (
 
 func describe(t Table) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s pk=%s upsert=%s", t.Name, colNames(t.Primary), colNames(t.Conflict))
+	//goland:noinspection GoUnhandledErrorResult
+	fmt.Fprintf(&b, "%s pk=%s upsert=%s", t.Name, colNames(t.Primary), colNames(t.Conflict)) //nolint:errcheck
 	if t.Comment != "" {
-		fmt.Fprintf(&b, " %q", t.Comment)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintf(&b, " %q", t.Comment) //nolint:errcheck
 	}
 	for _, c := range t.Columns {
-		fmt.Fprintf(&b, "\n  %s %s", c.Name, c.Type)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintf(&b, "\n  %s %s", c.Name, c.Type) //nolint:errcheck
 		for _, f := range []struct {
 			on   bool
 			name string
@@ -27,13 +30,15 @@ func describe(t Table) string {
 			}
 		}
 		if c.Length > 0 {
-			fmt.Fprintf(&b, " len=%d", c.Length)
+			//goland:noinspection GoUnhandledErrorResult
+			fmt.Fprintf(&b, " len=%d", c.Length) //nolint:errcheck
 		}
 		if c.Cast != "" {
 			b.WriteString(" cast=" + c.Cast)
 		}
 		if c.Comment != "" {
-			fmt.Fprintf(&b, " %q", c.Comment)
+			//goland:noinspection GoUnhandledErrorResult
+			fmt.Fprintf(&b, " %q", c.Comment) //nolint:errcheck
 		}
 	}
 

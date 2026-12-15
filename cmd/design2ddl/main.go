@@ -37,7 +37,8 @@ var (
 
 func main() {
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "usage: design2ddl [flags] <design file | ->\n\n")
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintf(flag.CommandLine.Output(), "usage: design2ddl [flags] <design file | ->\n\n") //nolint:errcheck
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -46,7 +47,8 @@ func main() {
 		os.Exit(2)
 	}
 	if err := run(flag.Arg(0)); err != nil {
-		fmt.Fprintln(os.Stderr, "design2ddl:", err)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintln(os.Stderr, "design2ddl:", err) //nolint:errcheck
 		os.Exit(1)
 	}
 }
@@ -104,7 +106,8 @@ func run(file string) error {
 	if err := os.WriteFile(*fOut, []byte(ddl), 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "%s: %d tables for %s in %s\n", file, len(m.Tables), driver, *fOut)
+	//goland:noinspection GoUnhandledErrorResult
+	fmt.Fprintf(os.Stderr, "%s: %d tables for %s in %s\n", file, len(m.Tables), driver, *fOut) //nolint:errcheck
 
 	return nil
 }
@@ -130,7 +133,8 @@ func writeAll(m *design.Model, file string) error {
 		if err := os.WriteFile(name, []byte(ddl), 0o644); err != nil {
 			return err
 		}
-		fmt.Fprintln(os.Stderr, "wrote", name)
+		//goland:noinspection GoUnhandledErrorResult
+		fmt.Fprintln(os.Stderr, "wrote", name) //nolint:errcheck
 	}
 
 	return nil
@@ -155,7 +159,8 @@ func writeMigrations(m *design.Model, dir string) error {
 			return err
 		}
 	}
-	fmt.Fprintf(os.Stderr, "wrote %d files to %s: start dbEngine with CfgDB.PathCfg = %q\n", len(names), dir, dir)
+	//goland:noinspection GoUnhandledErrorResult
+	fmt.Fprintf(os.Stderr, "wrote %d files to %s: start dbEngine with CfgDB.PathCfg = %q\n", len(names), dir, dir) //nolint:errcheck
 
 	return nil
 }
