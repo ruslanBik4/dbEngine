@@ -53,6 +53,9 @@ func run(logger *slog.Logger) error {
 		if paywall, err = x402pay.New(cfg, codegenapi.GeneratePath, nil); err != nil {
 			return err
 		}
+		if reason := paywall.Dropped(); reason != "" {
+			logger.Warn(reason)
+		}
 		if err := paywall.Initialize(context.Background()); err != nil {
 			if x402http.IsFatalStartupInitError(err) {
 				return err
@@ -76,7 +79,11 @@ func run(logger *slog.Logger) error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	logger.Info("listening", "addr", addr, "network", cfg.Network, "price", cfg.Price,
+	networks := []string{cfg.Network}
+	if paywall != nil {
+		networks = paywall.Networks()
+	}
+	logger.Info("listening", "addr", addr, "networks", networks, "price", cfg.Price,
 		"facilitator", cfg.FacilitatorURL, "free", cfg.Free)
 
 	select {

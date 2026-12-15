@@ -29,7 +29,7 @@ import (
 )
 
 var (
-	fFormat     = flag.String("format", "", "dbml, mermaid, prisma or d2; found from the file name or the text when empty")
+	fFormat     = flag.String("format", "", "dbml, mermaid, prisma, d2, drawio, plantuml or openapi; found from the file name or the text when empty")
 	fDriver     = flag.String("driver", "", "postgres, mysql, sqlite, oracle or all; the database the design names when empty, else postgres")
 	fOut        = flag.String("out", "", "file for the DDL (a folder with -driver all); standard output when empty")
 	fMigrations = flag.String("migrations", "", "folder to write PostgreSQL files for dbEngine migrations: <folder>/types/*.ddl, <folder>/table/*.ddl")
@@ -68,7 +68,7 @@ func run(file string) error {
 	format := *fFormat
 	if format == "" {
 		if format = design.Detect(file, string(src)); format == "" {
-			return fmt.Errorf("cannot tell the format of %s: use -format dbml, mermaid, prisma or d2", file)
+			return fmt.Errorf("cannot tell the format of %s: use -format dbml, mermaid, prisma, d2, drawio, plantuml or openapi", file)
 		}
 	}
 	m, err := design.Parse(format, string(src))

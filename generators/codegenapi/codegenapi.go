@@ -62,12 +62,12 @@ type Request struct {
 	Language string `json:"language,omitempty"`
 	DDL      string `json:"ddl,omitempty"`
 	Design   string `json:"design,omitempty"`
-	Format   string `json:"format,omitempty"` // of the design: dbml, mermaid, prisma, d2; found from the text when empty
+	Format   string `json:"format,omitempty"` // of the design: dbml, mermaid, prisma, d2, drawio, plantuml, openapi; found from the text when empty
 	Package  string `json:"package,omitempty"`
 }
 
 // Formats of designs.
-var Formats = []string{design.DBML, design.Mermaid, design.Prisma, design.D2}
+var Formats = design.Formats
 
 // File is one generated file.
 type File struct {
@@ -153,7 +153,7 @@ func (l Limits) Parse(req *Request, needLanguage bool) (*schema.Schema, error) {
 		req.DDL = ddl
 	} else {
 		if strings.TrimSpace(req.DDL) == "" {
-			return nil, badRequest("ddl is empty: send CREATE TABLE statements, or a design in dbml, mermaid, prisma or d2")
+			return nil, badRequest("ddl is empty: send CREATE TABLE statements, or a design in dbml, mermaid, prisma, d2, drawio, plantuml or openapi")
 		}
 		if len(req.DDL) > l.MaxDDLBytes {
 			return nil, badRequest("ddl is longer than %d bytes", l.MaxDDLBytes)
@@ -177,17 +177,17 @@ func (l Limits) parseDesign(req *Request) (*design.Model, error) {
 	if len(req.Design) > l.MaxDDLBytes {
 		return nil, badRequest("design is longer than %d bytes", l.MaxDDLBytes)
 	}
-	format := strings.ToLower(strings.TrimSpace(req.Format))
-	switch format {
-	case "":
+	format := strings.TrimSpace(req.Format)
+	switch {
+	case format == "":
 		if format = design.Detect("", req.Design); format == "" {
-			return nil, badRequest("cannot tell the format of the design: set format to dbml, mermaid, prisma or d2")
+			return nil, badRequest("cannot tell the format of the design: set format to one of %s",
+				strings.Join(Formats, ", "))
 		}
-	case "mmd", "erdiagram":
-		format = design.Mermaid
-	case design.DBML, design.Mermaid, design.Prisma, design.D2:
+	case design.NormalizeFormat(format) != "":
+		format = design.NormalizeFormat(format)
 	default:
-		return nil, badRequest("format must be one of dbml, mermaid, prisma, d2")
+		return nil, badRequest("format must be one of %s", strings.Join(Formats, ", "))
 	}
 	req.Format = format
 

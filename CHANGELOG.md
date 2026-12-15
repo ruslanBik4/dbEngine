@@ -6,6 +6,31 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added: draw.io, PlantUML and OpenAPI designs
+
+- `generators/design` reads three more formats; `design.Formats` lists all seven, and
+  `design.NormalizeFormat` takes aliases (`draw.io`, `puml`, `swagger`, `mmd`...):
+    - `drawio` (`ParseDrawio`): draw.io / diagrams.net files, plain or compressed pages, several
+      pages, or a bare `<mxGraphModel>`. Tables are the Entity Relation shapes (Table rows, Entity
+      lists); connectors between rows or tables are foreign keys.
+    - `plantuml` (`ParsePlantUML`): IE diagrams: `entity` / `class` / `table(...)`, fields above the
+      separator as the key, `<<PK>>` `<<FK>>` `<<unique>>` `<<generated>>`, crow's-foot relationships.
+    - `openapi` (`ParseOpenAPI`): `components.schemas` of OpenAPI 3.0/3.1 or `definitions` of
+      Swagger 2, YAML or JSON. Object schemas become tables, `$ref` properties foreign keys, and
+      enums enum types.
+- `Detect` finds them by extension (`.drawio`, `.puml`) and by content (`<mxfile`, `@startuml`,
+  `openapi:` / `swagger:`). `codegenapi`, the MCP tools and `design2ddl` take them.
+- New test designs with golden DDL for the four databases. The PostgreSQL DDL was applied to
+  PostgreSQL 16; the other databases were not checked live.
+
+### Added: x402pay paywall for any route
+
+- `x402pay.NewRoute(cfg, path, route, facilitator)` and `x402pay.RoutesOf` take payments for another
+  paid POST route, with its own price (`cfg.Price`) and marketplace metadata (`x402pay.Route`: name,
+  description, tags, answer MIME type, example request and answer, JSON Schemas). `New` and `Routes`
+  are unchanged: they are `NewRoute`/`RoutesOf` with `CodegenRoute()`. Used by the gozaurus backend
+  generator (`/api/backend/v1/source`, a zip).
+
 ### Added: database designs to DDL
 
 - `generators/design` and `cmd/design2ddl` read a database design written in DBML (dbdiagram.io,

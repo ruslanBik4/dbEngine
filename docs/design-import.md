@@ -2,8 +2,9 @@
 
 Many people, and most AI agents, design a database as text before it exists: a
 [dbdiagram.io](https://dbdiagram.io) diagram in DBML, a Mermaid `erDiagram` in a README,
-a Prisma schema, a D2 diagram. [`generators/design`](../generators/design) reads these
-four formats and writes the `CREATE TABLE` DDL that builds the design on PostgreSQL,
+a Prisma schema, a D2 diagram, a draw.io drawing, a PlantUML diagram, the schemas of an
+OpenAPI document. [`generators/design`](../generators/design) reads these seven formats and writes the `CREATE TABLE`
+DDL that builds the design on PostgreSQL,
 MySQL/MariaDB, SQLite or Oracle, each with its own types. From there the usual dbEngine
 flow takes over: create the database, then generate code from it.
 
@@ -17,6 +18,9 @@ shop.dbml ──design2ddl──▶ CREATE TABLE … ──▶ database ──ge
 | Mermaid erDiagram | GitHub/GitLab Markdown, Notion, Obsidian, mermaid.live | `.mmd`, `.mermaid`, `.md` |
 | Prisma schema     | Prisma ORM, `prisma db pull`                           | `.prisma`                 |
 | D2 `sql_table`    | d2lang.com, Terrastruct                                | `.d2`                     |
+| draw.io           | diagrams.net, draw.io desktop, Confluence/Jira draw.io | `.drawio`, `.xml`         |
+| PlantUML IE       | PlantUML, IntelliJ/VS Code PlantUML plugins, Kroki     | `.puml`, `.plantuml`      |
+| OpenAPI / Swagger | Swagger Editor, Stoplight, Postman, `openapi.yaml`     | `.yaml`, `.json`          |
 
 Tools that export SQL (DrawSQL, MySQL Workbench, DBeaver, pgModeler, ChartDB) need no
 import at all: `schema.FromDDL` and the migrations read their DDL as it is.
@@ -33,12 +37,12 @@ design2ddl -migrations cfg/DB shop.dbml      # cfg/DB/types/*.ddl and cfg/DB/tab
 cat README.md | design2ddl -format mermaid - # the first ```mermaid block of a Markdown file
 ```
 
-| Flag          | Meaning                                                                                |
-|---------------|----------------------------------------------------------------------------------------|
-| `-format`     | `dbml`, `mermaid`, `prisma`, `d2`. Found from the file extension, then from the text   |
-| `-driver`     | `postgres`, `mysql` (also MariaDB), `sqlite`, `oracle` or `all`                        |
-| `-out`        | output file; a folder with `-driver all`. Standard output by default                   |
-| `-migrations` | write PostgreSQL files in the [migrations](migrations.md) layout instead of one script |
+| Flag          | Meaning                                                                                                               |
+|---------------|-----------------------------------------------------------------------------------------------------------------------|
+| `-format`     | `dbml`, `mermaid`, `prisma`, `d2`, `drawio`, `plantuml`, `openapi`. Found from the file extension, then from the text |
+| `-driver`     | `postgres`, `mysql` (also MariaDB), `sqlite`, `oracle` or `all`                                                       |
+| `-out`        | output file; a folder with `-driver all`. Standard output by default                                                  |
+| `-migrations` | write PostgreSQL files in the [migrations](migrations.md) layout instead of one script                                |
 
 ### Design to Python code in two commands (PostgreSQL)
 
@@ -237,6 +241,72 @@ key from the source column (`<-` reverses it). Tables may sit inside containers
 globs and imports are skipped. As in Mermaid, a single integer key named `id` is
 auto-increment.
 
+## draw.io
+
+Draw the tables with the shapes of the **Entity Relation** library:
+
+- **Table** (`shape=table`): the title is the table name, each row a column. A row has a
+  key cell (`PK`, `FK`, `UK`, `PK,FK`) and the name. The type is either in the same cell (`id int`,
+  `email varchar(120) NOT NULL UNIQUE`) or in a cell of its own.
+- **Entity** and other lists (`swimlane`): each line is a column: `+ id: integer PK`,
+  `title varchar(200) NOT NULL`.
+
+A column without a type is `text`; `id` alone is an integer primary key. A connector
+between two rows is a foreign key from the row on the "many" end (`ERmany`,
+`ERzeroToMany`, `ERoneToMany`). Without one, it goes from the row marked `FK`, else from
+the source of the connector. A connector between two tables gets its key column by the
+rules of Mermaid. Both a saved `.drawio` file (pages plain or compressed, several pages)
+and a bare `<mxGraphModel>` (Extras > Edit Diagram) work; HTML labels are read as text.
+
+## PlantUML IE
+
+```plantuml
+@startuml
+entity "Customer" as customer {
+  *id : int <<generated>>
+  --
+  *email : varchar(120) <<unique>>
+}
+entity order {
+  *id : bigint
+  --
+  *customer_id : int <<FK>>
+}
+customer ||--o{ order
+@enduml
+```
+
+Entities are `entity`, `class` or `table` (and the `table(name)` macro). The fields
+above the first separator (`--`, `==`, `..`, `__`) are the primary key, unless a field
+says `<<PK>>`. `*` makes a field NOT NULL. These mark fields: `<<PK>>`, `<<FK>>`,
+`<<unique>>`, `<<generated>>`, and the macros `primary_key(x)`, `foreign_key(x)`,
+`unique(x)`, `not_null(x)`, `column(x)`. Relationships use the crow's-foot ends of
+Mermaid (`||--o{`) and get their keys by its rules; a plain `a --> b` means a references
+b. Notes, packages, `skinparam`, `!define` and comments are skipped.
+
+## OpenAPI / Swagger
+
+The data model of an API document becomes the tables: `components.schemas` (OpenAPI 3.0,
+3.1) or `definitions` (Swagger 2), YAML or JSON.
+
+- An object schema is a table (`User` → `users`). Its properties become snake_case
+  columns; `required` ones are NOT NULL; `allOf` joins the properties of its parts.
+- A schema used only as a part of `allOf` (`BaseEntity`) gets no table of its own.
+- `id` is the primary key (an integer `id` is auto-increment), and `x-primary-key: true`
+  marks another column. A table without a key gets `id integer`.
+- Types:
+    - string formats `date`, `date-time`, `time`, `uuid`, `byte`/`binary`; `maxLength`
+      makes `varchar(n)`
+    - `int64` is `bigint`; `float` is `real`, `double` is `double precision`, any other
+      number is `numeric`
+    - an inline string `enum` becomes an enum type `<table>_<column>`; an enum schema is an
+      enum type
+    - an inline object, a map or an array of objects is `json`; an array of scalars is an
+      array
+- A `$ref` to another table (`customer: $ref Customer`) is the foreign key `customer_id`;
+  `oneOf`/`allOf` of one `$ref`, nullable or not, counts too. An array of `$ref`
+  (`orders: [Order]`) puts the key into the other table.
+
 ## How it is checked
 
 The test designs in [generators/design/testdata](../generators/design/testdata) are
@@ -246,3 +316,6 @@ MySQL 8, MariaDB 11, SQLite and Oracle 23ai: the tables, types, keys, nullabilit
 auto-increment columns read from each database matched the DDL. The PostgreSQL
 migration files were applied twice with `dbEngine.NewDB`; the second run changes nothing.
 On MariaDB `json` is an alias of `longtext`, so the code generators see those columns as text.
+The draw.io, PlantUML and OpenAPI samples (`shop.drawio`, `shop.puml`, `shop.openapi.yaml`)
+have golden files for the four databases, read back with `schema.FromDDL`. So far only
+their PostgreSQL DDL has been applied to a live database (PostgreSQL 16).

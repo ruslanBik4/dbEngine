@@ -9,7 +9,8 @@
 SQLite, Oracle — or just their `CREATE TABLE` statements) and gives you
 a schema-checked SQL builder, declarative migrations from plain DDL files (PostgreSQL), and generated
 code in Go, C#, Rust, Kotlin, C++ and Python that follows each database's own types and SQL.
-No database yet? Start from a design in DBML (dbdiagram.io), Mermaid, Prisma or D2.
+No database yet? Start from a design in DBML (dbdiagram.io), Mermaid, Prisma, D2, draw.io, PlantUML or an OpenAPI
+document.
 
 ```go
 users := db.Tables["users"]
@@ -338,7 +339,8 @@ dbEngine is built to be read, used and extended by coding agents as well as peop
   [docs/claude-plugin.md](docs/claude-plugin.md).
 
 - **Use it without installing anything:** `POST https://gomc.dev/api/codegen/v1/generate` turns
-  `CREATE TABLE` statements — or a DBML, Mermaid, Prisma or D2 design — into code for any of the
+  `CREATE TABLE` statements — or a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design — into code for any of
+  the
   languages above, paid per call in USDC with [x402](https://www.x402.org). Free: `POST /api/codegen/v1/preview` (what
   the generator reads from your
   DDL) and the [OpenAPI document](https://gomc.dev/openapi.json). See [docs/x402-service.md](docs/x402-service.md).

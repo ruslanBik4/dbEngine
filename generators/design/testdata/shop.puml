@@ -1,0 +1,36 @@
+@startuml
+' shop: IE notation
+hide circle
+skinparam linetype ortho
+
+entity "Customer" as customer {
+  *id : int <<generated>>
+  --
+  *email : varchar(120) <<unique>>
+  full_name : text
+}
+
+entity "Order" as orders {
+  *id : bigint <<generated>>
+  --
+  *customer_id : int <<FK>>
+  total : decimal(12,2)
+  created_at : timestamp
+}
+
+entity product {
+  id : int <<PK>>
+  title : varchar(200) NOT NULL
+}
+
+entity order_item {
+  *order_id : bigint
+  *product_id : int
+  --
+  quantity : int
+}
+
+customer ||--o{ orders
+orders ||--|{ order_item
+product ||--o{ order_item : sold in
+@enduml

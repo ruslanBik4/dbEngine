@@ -139,6 +139,24 @@ type Payment struct {
 	PayTo   string // wallet address
 	Free    bool   // payments are off (development)
 	Contact string // owner's e-mail, put into the OpenAPI info
+	// Alternatives are other networks that take the same price, such as Solana
+	Alternatives []PaymentOption
+}
+
+// PaymentOption is another network the endpoint is paid on.
+type PaymentOption struct {
+	Network string // CAIP-2 network id
+	PayTo   string // wallet address on that network
+}
+
+// Networks are the CAIP-2 ids of every network the endpoint is paid on.
+func (pay Payment) Networks() []string {
+	networks := []string{pay.Network}
+	for _, a := range pay.Alternatives {
+		networks = append(networks, a.Network)
+	}
+
+	return networks
 }
 
 // Info is the free description of the service; base is the path the API is
@@ -146,6 +164,13 @@ type Payment struct {
 func Info(base string, pay Payment) map[string]any {
 	payment := map[string]any{"protocol": "x402", "scheme": "exact", "asset": "USDC", "network": pay.Network,
 		"price": pay.Price, "payTo": pay.PayTo}
+	if len(pay.Alternatives) > 0 {
+		alternatives := make([]map[string]any, 0, len(pay.Alternatives))
+		for _, a := range pay.Alternatives {
+			alternatives = append(alternatives, map[string]any{"network": a.Network, "payTo": a.PayTo})
+		}
+		payment["alternatives"] = alternatives
+	}
 	if pay.Free {
 		payment = map[string]any{"protocol": "none (development mode)"}
 	}
@@ -186,7 +211,7 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 		"application/json": map[string]any{"schema": map[string]any{"type": "object",
 			"properties": map[string]any{"error": map[string]any{"type": "string"}}}}}}
 
-	payNote := " Paid with x402 (USDC, " + pay.Network + ", " + pay.Price + " per call)."
+	payNote := " Paid with x402 (USDC, " + strings.Join(pay.Networks(), " or ") + ", " + pay.Price + " per call)."
 	if pay.Free {
 		payNote = ""
 	}
@@ -203,7 +228,7 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 		"servers": []map[string]any{{"url": server}},
 		"paths": map[string]any{
 			base + GeneratePath: map[string]any{"post": map[string]any{
-				"operationId": "generate", "summary": "Generate models and data-access code from DDL or a DBML, Mermaid, Prisma or D2 design",
+				"operationId": "generate", "summary": "Generate models and data-access code from DDL or a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design",
 				"x-payment-info": PaymentInfo(pay),
 				"security":       []any{},
 				"requestBody":    body,
@@ -227,8 +252,13 @@ func OpenAPI(server, base string, pay Payment) map[string]any {
 // PaymentInfo is the x-payment-info of the paid operation in the OpenAPI
 // document, as x402scan and agentcash discovery read it.
 func PaymentInfo(pay Payment) map[string]any {
+	protocols := make([]any, 0, 1+len(pay.Alternatives))
+	for _, network := range pay.Networks() {
+		protocols = append(protocols, map[string]any{"x402": map[string]any{"network": network}})
+	}
+
 	return map[string]any{
-		"protocols": []any{map[string]any{"x402": map[string]any{"network": pay.Network}}},
+		"protocols": protocols,
 		"price":     map[string]any{"mode": "fixed", "currency": "USD", "amount": strings.TrimPrefix(pay.Price, "$")},
 	}
 }

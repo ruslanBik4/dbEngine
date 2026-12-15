@@ -7,7 +7,7 @@ flavour of generated code. The output is
 gofmt-formatted and marked `// Code generated ... DO NOT EDIT.`
 
 Starting from a diagram instead of a database? [From a design](design-import.md) turns
-DBML, Mermaid, Prisma or D2 into the DDL first.
+DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI into the DDL first.
 
 ## Run
 

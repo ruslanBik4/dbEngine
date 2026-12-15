@@ -1,5 +1,5 @@
 ---
-description: Turn a DBML, Mermaid, Prisma or D2 design into CREATE TABLE DDL for a database
+description: Turn a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design into CREATE TABLE DDL for a database
 argument-hint: <design file> [postgres|mysql|sqlite|oracle] [cfg/DB]
 ---
 

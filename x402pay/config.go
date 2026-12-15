@@ -12,8 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gagliardetto/solana-go"
 	x402 "github.com/x402-foundation/x402/go/v2"
 	x402http "github.com/x402-foundation/x402/go/v2/http"
+	"github.com/x402-foundation/x402/go/v2/mechanisms/svm"
 
 	"github.com/ruslanBik4/dbEngine/generators/codegenapi"
 )
@@ -22,6 +24,9 @@ import (
 const (
 	BaseSepolia = "eip155:84532"
 	BaseMainnet = "eip155:8453"
+
+	SolanaMainnet = svm.SolanaMainnetCAIP2
+	SolanaDevnet  = svm.SolanaDevnetCAIP2
 )
 
 // Facilitators.
@@ -36,6 +41,9 @@ type Config struct {
 	PublicURL      string // https://codegen.example.com, the site agents call (PUBLIC_URL)
 	PayTo          string // wallet that receives USDC (X402_PAY_TO)
 	Network        string // CAIP-2 network id (X402_NETWORK)
+	SolanaPayTo    string // Solana wallet that receives USDC, "" for no Solana payments (X402_SOLANA_PAY_TO)
+	SolanaNetwork  string // CAIP-2 id of the Solana network (X402_SOLANA_NETWORK)
+	SolanaRPCURL   string // optional Solana RPC for fresher payment requirements (X402_SOLANA_RPC_URL)
 	Price          string // price of one generation, "$0.01" (X402_PRICE)
 	FacilitatorURL string // X402_FACILITATOR_URL
 	CDPKeyID       string // CDP_API_KEY_ID
@@ -51,6 +59,10 @@ var regAddress = regexp.MustCompile(`^0x[0-9a-fA-F]{40}$`)
 //
 //	X402_PAY_TO           wallet (0x...) that receives the payments - required
 //	X402_NETWORK          eip155:84532 / base-sepolia (default) or eip155:8453 / base
+//	X402_SOLANA_PAY_TO    Solana wallet (base58) that receives USDC: also take payments on Solana
+//	X402_SOLANA_NETWORK   solana / solana-devnet or a solana:... CAIP-2 id; by default Solana
+//	                      mainnet with Base mainnet, else devnet
+//	X402_SOLANA_RPC_URL   optional Solana RPC URL, adds a recent blockhash to the payment terms
 //	X402_PRICE            price of one generation, default "$0.01"
 //	X402_FACILITATOR_URL  default https://x402.org/facilitator (testnet), or the
 //	                      CDP facilitator when CDP keys are set
@@ -66,6 +78,8 @@ func LoadConfig(getenv func(string) string) (*Config, error) {
 		PublicURL:    strings.TrimRight(strings.TrimSpace(getenv("PUBLIC_URL")), "/"),
 		PayTo:        strings.TrimSpace(getenv("X402_PAY_TO")),
 		Network:      valueOr(getenv("X402_NETWORK"), BaseSepolia),
+		SolanaPayTo:  strings.TrimSpace(getenv("X402_SOLANA_PAY_TO")),
+		SolanaRPCURL: strings.TrimSpace(getenv("X402_SOLANA_RPC_URL")),
 		Price:        valueOr(getenv("X402_PRICE"), "$0.01"),
 		CDPKeyID:     strings.TrimSpace(getenv("CDP_API_KEY_ID")),
 		CDPKeySecret: getenv("CDP_API_KEY_SECRET"),
@@ -87,6 +101,18 @@ func LoadConfig(getenv func(string) string) (*Config, error) {
 		cfg.Network = BaseSepolia
 	case "base":
 		cfg.Network = BaseMainnet
+	}
+	cfg.SolanaNetwork = strings.TrimSpace(getenv("X402_SOLANA_NETWORK"))
+	switch strings.ToLower(cfg.SolanaNetwork) {
+	case "":
+		cfg.SolanaNetwork = SolanaDevnet
+		if cfg.Network == BaseMainnet {
+			cfg.SolanaNetwork = SolanaMainnet
+		}
+	case "solana", "solana-mainnet", "mainnet":
+		cfg.SolanaNetwork = SolanaMainnet
+	case "solana-devnet", "devnet":
+		cfg.SolanaNetwork = SolanaDevnet
 	}
 
 	cfg.FacilitatorURL = strings.TrimSpace(getenv("X402_FACILITATOR_URL"))
@@ -119,6 +145,9 @@ func (cfg *Config) Check() error {
 		problems = append(problems, "x402.org/facilitator is testnet only: set CDP_API_KEY_ID and CDP_API_KEY_SECRET "+
 			"(or X402_FACILITATOR_URL) for Base mainnet")
 	}
+	if cfg.SolanaPayTo != "" {
+		problems = append(problems, cfg.checkSolana()...)
+	}
 	if (cfg.CDPKeyID == "") != (cfg.CDPKeySecret == "") {
 		problems = append(problems, "set both CDP_API_KEY_ID and CDP_API_KEY_SECRET")
 	}
@@ -132,10 +161,42 @@ func (cfg *Config) Check() error {
 	return nil
 }
 
+func (cfg *Config) checkSolana() (problems []string) {
+	key, err := solana.PublicKeyFromBase58(cfg.SolanaPayTo)
+	switch {
+	case err != nil:
+		problems = append(problems, "X402_SOLANA_PAY_TO must be the base58 address of the Solana wallet that receives USDC")
+	case !key.IsOnCurve():
+		problems = append(problems, "X402_SOLANA_PAY_TO must be the wallet address, not a token account")
+	}
+	switch cfg.SolanaNetwork {
+	case SolanaMainnet:
+		if cfg.Network != BaseMainnet {
+			problems = append(problems, "Solana mainnet payments go with Base mainnet: set X402_NETWORK=base or X402_SOLANA_NETWORK=solana-devnet")
+		}
+		if cfg.FacilitatorURL == TestnetFacilitator {
+			problems = append(problems, "x402.org/facilitator is testnet only: Solana mainnet needs the CDP facilitator")
+		}
+	case SolanaDevnet, svm.SolanaTestnetCAIP2:
+		if cfg.Network == BaseMainnet {
+			problems = append(problems, "a Solana test network goes with Base Sepolia: set X402_SOLANA_NETWORK=solana")
+		}
+	default:
+		problems = append(problems, fmt.Sprintf("X402_SOLANA_NETWORK %q is not a Solana network", cfg.SolanaNetwork))
+	}
+
+	return problems
+}
+
 // Payment describes the payment for the API docs.
 func (cfg *Config) Payment() codegenapi.Payment {
-	return codegenapi.Payment{Network: cfg.Network, Price: cfg.Price, PayTo: cfg.PayTo, Free: cfg.Free,
+	pay := codegenapi.Payment{Network: cfg.Network, Price: cfg.Price, PayTo: cfg.PayTo, Free: cfg.Free,
 		Contact: cfg.ContactEmail}
+	if cfg.SolanaPayTo != "" {
+		pay.Alternatives = []codegenapi.PaymentOption{{Network: cfg.SolanaNetwork, PayTo: cfg.SolanaPayTo}}
+	}
+
+	return pay
 }
 
 // Facilitator is the client of the configured facilitator, signing its calls

@@ -31,7 +31,8 @@ func load(t *testing.T, name string) *Model {
 
 // TestGolden compares the DDL of every design with testdata/golden and reads it back with schema.FromDDL.
 func TestGolden(t *testing.T) {
-	for _, name := range []string{"shop.dbml", "shop.mmd", "shop.prisma", "shop.d2", "edge.dbml"} {
+	for _, name := range []string{"shop.dbml", "shop.mmd", "shop.prisma", "shop.d2", "edge.dbml",
+		"shop.drawio", "shop.puml", "shop.openapi.yaml"} {
 		m := load(t, name)
 		for _, driver := range Drivers {
 			t.Run(name+"/"+driver, func(t *testing.T) {

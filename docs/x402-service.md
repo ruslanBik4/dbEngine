@@ -147,6 +147,9 @@ go get github.com/ruslanBik4/dbEngine@v1.2.25 github.com/ruslanBik4/dbEngine/x40
 |----------------------------------------|------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
 | `X402_PAY_TO`                          | — (required)                                                                 | `0x...` address of the wallet that receives USDC                                              |
 | `X402_NETWORK`                         | `eip155:84532`                                                               | Base Sepolia (testnet); `eip155:8453` or `base` for Base mainnet                              |
+| `X402_SOLANA_PAY_TO`                   | —                                                                            | base58 address of a Solana wallet: the route also takes USDC on Solana                        |
+| `X402_SOLANA_NETWORK`                  | Solana mainnet with Base mainnet, else devnet                                | `solana`, `solana-devnet` or a `solana:...` CAIP-2 id                                         |
+| `X402_SOLANA_RPC_URL`                  | —                                                                            | optional Solana RPC; adds a recent blockhash to the payment terms                             |
 | `X402_PRICE`                           | `$0.01`                                                                      | price of one generation                                                                       |
 | `X402_FACILITATOR_URL`                 | `https://x402.org/facilitator`, or the CDP facilitator when CDP keys are set | who verifies and settles                                                                      |
 | `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET` | —                                                                            | Coinbase Developer Platform API key: required for Base mainnet and for the CDP Bazaar listing |
@@ -158,6 +161,17 @@ go get github.com/ruslanBik4/dbEngine@v1.2.25 github.com/ruslanBik4/dbEngine/x40
 
 The server refuses to start with a missing or malformed wallet, a non-dollar price, or Base
 mainnet on the testnet-only x402.org facilitator.
+
+### Solana
+
+With `X402_SOLANA_PAY_TO` set, the 402 answer offers two ways to pay the same price: USDC on
+Base and USDC on Solana; the buyer's client picks the one its wallet holds. The Solana option
+carries the facilitator's `feePayer`, so buyers need no SOL for fees. Mainnet goes with mainnet (Base + Solana) and test
+networks with test networks (Base Sepolia + Solana devnet).
+
+Use the wallet address (Phantom, Solflare, a CDP wallet), not a USDC token account. If the
+facilitator does not list exact payments on that Solana network, Solana is turned off at start
+with a warning and Base payments go on.
 
 ## Deploy with Docker
 
@@ -199,6 +213,8 @@ codegen.example.com {
    (`https://api.cdp.coinbase.com/platform/v2/x402`), signing each call with a short-lived JWT.
    Check the public endpoint with CDP's validator: `POST https://api.cdp.coinbase.com/platform/v2/x402/validate`.
 4. **Mainnet.** `X402_NETWORK=base`, keep the CDP keys, choose the price, redeploy.
+5. **Solana (optional).** Add `X402_SOLANA_PAY_TO=<Solana wallet>` and redeploy; the start log
+   lists the networks the route takes payments on.
 
 ## Getting listed
 

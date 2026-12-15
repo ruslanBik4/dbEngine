@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-// Package design imports database designs written in the text formats of
-// design tools — DBML (dbdiagram.io, dbdocs, ChartDB), Mermaid erDiagram,
-// Prisma schema and D2 sql_table diagrams — and writes the CREATE TABLE DDL
+// Package design imports database designs written in the formats of design
+// tools — DBML (dbdiagram.io, dbdocs, ChartDB), Mermaid erDiagram, Prisma
+// schema, D2 sql_table diagrams, draw.io (diagrams.net) Entity Relation
+// shapes, PlantUML IE diagrams and the schemas of OpenAPI / Swagger
+// documents — and writes the CREATE TABLE DDL
 // that builds the database on PostgreSQL, MySQL/MariaDB, SQLite or Oracle,
 // each with its own types: serial and enums on PostgreSQL, AUTO_INCREMENT and
 // ENUM on MySQL, identity columns and CHECK constraints on Oracle, and so on.
@@ -161,25 +163,58 @@ const (
 	Mermaid = "mermaid"
 	Prisma  = "prisma"
 	D2      = "d2"
+	Drawio  = "drawio"
+	// PlantUML is an IE diagram of PlantUML
+	PlantUML = "plantuml"
+	// OpenAPI is the data model (components.schemas, Swagger definitions) of an OpenAPI document
+	OpenAPI = "openapi"
 )
 
-// Parse reads a design in format (DBML, Mermaid, Prisma, D2).
+// Formats are the formats Parse reads.
+var Formats = []string{DBML, Mermaid, Prisma, D2, Drawio, PlantUML, OpenAPI}
+
+// NormalizeFormat is the format of a name or a file extension a user may
+// write for it ("mmd", "draw.io", "puml", "swagger"), or "" for an unknown one.
+func NormalizeFormat(format string) string {
+	switch f := strings.ToLower(strings.TrimSpace(format)); f {
+	case DBML, Mermaid, Prisma, D2, Drawio, PlantUML, OpenAPI:
+		return f
+	case "mmd", "erdiagram":
+		return Mermaid
+	case "draw.io", "diagrams.net", "mxfile":
+		return Drawio
+	case "puml", "pu", "iuml", "plantuml-ie", "ie":
+		return PlantUML
+	case "swagger", "oas", "openapi3":
+		return OpenAPI
+	}
+
+	return ""
+}
+
+// Parse reads a design in format (see Formats and NormalizeFormat).
 func Parse(format, src string) (*Model, error) {
 	var (
 		m   *Model
 		err error
 	)
-	switch strings.ToLower(format) {
+	switch NormalizeFormat(format) {
 	case DBML:
 		m, err = ParseDBML(src)
-	case Mermaid, "mmd":
+	case Mermaid:
 		m, err = ParseMermaid(src)
 	case Prisma:
 		m, err = ParsePrisma(src)
 	case D2:
 		m, err = ParseD2(src)
+	case Drawio:
+		m, err = ParseDrawio(src)
+	case PlantUML:
+		m, err = ParsePlantUML(src)
+	case OpenAPI:
+		m, err = ParseOpenAPI(src)
 	default:
-		return nil, fmt.Errorf("unknown design format %q: use dbml, mermaid, prisma or d2", format)
+		return nil, fmt.Errorf("unknown design format %q: use %s", format, strings.Join(Formats, ", "))
 	}
 	if err != nil {
 		return nil, err
@@ -199,6 +234,20 @@ func Detect(fileName, src string) string {
 		return Prisma
 	case ".d2":
 		return D2
+	case ".drawio":
+		return Drawio
+	case ".puml", ".plantuml", ".pu", ".iuml":
+		return PlantUML
+	}
+	head := strings.TrimSpace(src)
+	switch {
+	case strings.HasPrefix(head, "<mxfile") || strings.HasPrefix(head, "<mxGraphModel") ||
+		strings.HasPrefix(head, "<?xml") && strings.Contains(head[:min(len(head), 500)], "<mxfile"):
+		return Drawio
+	case regexp.MustCompile(`(?m)^\s*@startuml\b`).MatchString(src):
+		return PlantUML
+	case regexp.MustCompile(`(?m)^\s*"?(openapi|swagger)"?\s*:\s*"?\d`).MatchString(src):
+		return OpenAPI
 	}
 	switch {
 	case regexp.MustCompile(`(?m)^\s*erDiagram\b`).MatchString(src):

@@ -63,8 +63,9 @@ func parseArgs(raw json.RawMessage) (*args, error) {
 
 var (
 	propDesign = map[string]any{"type": "string", "description": "the design: DBML (dbdiagram.io), Mermaid erDiagram " +
-		"(a Markdown text with a mermaid block works), Prisma schema, or D2 with sql_table shapes"}
-	propFormat = map[string]any{"type": "string", "enum": []string{"dbml", "mermaid", "prisma", "d2"},
+		"(a Markdown text with a mermaid block works), Prisma schema, D2 with sql_table shapes, a draw.io (diagrams.net) " +
+		"file with Entity Relation shapes, a PlantUML IE diagram, or an OpenAPI / Swagger document (its schemas)"}
+	propFormat = map[string]any{"type": "string", "enum": design.Formats,
 		"description": "format of the design; found from the text when omitted"}
 	propDDL = map[string]any{"type": "string", "description": "CREATE TABLE statements (pg_dump -s and " +
 		"mysqldump --no-data output work), with optional CREATE UNIQUE INDEX, ALTER TABLE ... ADD PRIMARY KEY/UNIQUE, COMMENT ON"}

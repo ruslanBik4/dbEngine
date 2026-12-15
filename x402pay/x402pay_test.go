@@ -23,12 +23,14 @@ import (
 	"testing"
 
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/gagliardetto/solana-go"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/valyala/fasthttp"
 	"github.com/valyala/fasthttp/fasthttputil"
 	x402 "github.com/x402-foundation/x402/go/v2"
 	x402http "github.com/x402-foundation/x402/go/v2/http"
 	evmclient "github.com/x402-foundation/x402/go/v2/mechanisms/evm/exact/client"
+	"github.com/x402-foundation/x402/go/v2/mechanisms/svm"
 	evmsigners "github.com/x402-foundation/x402/go/v2/signers/evm"
 	"github.com/x402-foundation/x402/go/v2/types"
 )
@@ -69,8 +71,12 @@ func TestConfig(t *testing.T) {
 	}
 }
 
-// fakeFacilitator accepts every payment and counts settlements.
-type fakeFacilitator struct{ settled atomic.Int32 }
+// fakeFacilitator accepts every payment and counts settlements; with solana
+// set it also settles exact payments on Solana devnet.
+type fakeFacilitator struct {
+	settled atomic.Int32
+	solana  bool
+}
 
 func (f *fakeFacilitator) Verify(_ context.Context, payload, _ []byte) (*x402.VerifyResponse, error) {
 	var p types.PaymentPayload
@@ -88,9 +94,17 @@ func (f *fakeFacilitator) Settle(context.Context, []byte, []byte) (*x402.SettleR
 }
 
 func (f *fakeFacilitator) GetSupported(context.Context) (x402.SupportedResponse, error) {
-	return x402.SupportedResponse{Kinds: []x402.SupportedKind{{X402Version: 2, Scheme: "exact", Network: BaseSepolia}},
-		Extensions: []string{"bazaar"}}, nil
+	kinds := []x402.SupportedKind{{X402Version: 2, Scheme: "exact", Network: BaseSepolia}}
+	if f.solana {
+		kinds = append(kinds, x402.SupportedKind{X402Version: 2, Scheme: "exact", Network: SolanaDevnet,
+			Extra: map[string]any{"feePayer": feePayer}})
+	}
+
+	return x402.SupportedResponse{Kinds: kinds, Extensions: []string{"bazaar"}}, nil
 }
+
+// feePayer is the Solana address the fake facilitator pays fees from.
+const feePayer = "CKPKJWNdJEqa81x7CkZ14BVPiY6y16Sxs7owznqtWYp5"
 
 func testPaywall(t *testing.T, path string) (*Paywall, *fakeFacilitator) {
 	t.Helper()
@@ -305,4 +319,179 @@ func TestCDPAuth(t *testing.T) {
 			t.Errorf("uris %v, want %s", claims["uris"], want)
 		}
 	}
+}
+
+func TestNewRoute(t *testing.T) {
+	cfg, err := LoadConfig(func(k string) string {
+		return map[string]string{"X402_PAY_TO": payTo, "X402_PRICE": "$0.02", "PUBLIC_URL": "https://gate.example.com"}[k]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Route{
+		Name:            "backend generator",
+		Description:     "a Go project from a design",
+		Tags:            []string{"backend"},
+		MimeType:        "application/zip",
+		ExampleRequest:  map[string]any{"design": "Table t {\n id int [pk]\n}"},
+		RequestSchema:   map[string]any{"type": "object", "properties": map[string]any{"design": map[string]any{"type": "string"}}},
+		ExampleResponse: map[string]any{"name": "app"},
+		ResponseSchema:  map[string]any{"type": "object"},
+	}
+	routes, err := RoutesOf(cfg, "/api/backend/v1/source", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc, ok := routes["POST /api/backend/v1/source"]
+	if !ok || rc.Description != r.Description || rc.MimeType != "application/zip" || rc.ServiceName != r.Name ||
+		rc.Resource != "https://gate.example.com/api/backend/v1/source" {
+		t.Fatalf("%+v", routes)
+	}
+
+	fac := &fakeFacilitator{}
+	p, err := NewRoute(cfg, "/api/backend/v1/source", r, fac)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Initialize(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	c := serveFasthttp(t, p.Wrap(func(*fasthttp.RequestCtx) (any, error) { return map[string]bool{"ok": true}, nil }))
+	status, header, _ := post(t, c, "http://gate/api/backend/v1/source", "x")
+	if status != http.StatusPaymentRequired {
+		t.Fatalf("unpaid: %d", status)
+	}
+	checkRequired(t, header, "https://gate.example.com/api/backend/v1/source")
+	if status, _, body := post(t, payingClient(t, c), "http://gate/api/backend/v1/source", "x"); status != http.StatusOK ||
+		body != goodBody || fac.settled.Load() != 1 {
+		t.Fatalf("paid: %d %s settled %d", status, body, fac.settled.Load())
+	}
+
+	// New is the code generation route
+	codegen, err := Routes(cfg, "/v1/generate")
+	if err != nil || codegen["POST /v1/generate"].ServiceName != CodegenRoute().Name {
+		t.Errorf("codegen route: %v %v", codegen, err)
+	}
+}
+
+func solanaWallet(t *testing.T) string {
+	t.Helper()
+
+	return solana.NewWallet().PublicKey().String()
+}
+
+func TestSolanaConfig(t *testing.T) {
+	wallet := solanaWallet(t)
+	tokenAccount, _, err := solana.FindAssociatedTokenAddress(solana.MustPublicKeyFromBase58(wallet),
+		solana.MustPublicKeyFromBase58(svm.USDCDevnetAddress))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		env     map[string]string
+		network string
+		problem string
+	}{
+		{map[string]string{"X402_SOLANA_PAY_TO": wallet}, SolanaDevnet, ""},
+		{map[string]string{"X402_SOLANA_PAY_TO": wallet, "X402_SOLANA_NETWORK": "solana-devnet"}, SolanaDevnet, ""},
+		{map[string]string{"X402_SOLANA_PAY_TO": wallet, "X402_NETWORK": "base", "CDP_API_KEY_ID": "id",
+			"CDP_API_KEY_SECRET": "secret"}, SolanaMainnet, ""},
+		{map[string]string{"X402_SOLANA_PAY_TO": wallet, "X402_SOLANA_NETWORK": "solana"}, SolanaMainnet,
+			"go with Base mainnet"},
+		{map[string]string{"X402_SOLANA_PAY_TO": wallet, "X402_NETWORK": "base", "X402_SOLANA_NETWORK": "devnet",
+			"CDP_API_KEY_ID": "id", "CDP_API_KEY_SECRET": "secret"}, SolanaDevnet, "goes with Base Sepolia"},
+		{map[string]string{"X402_SOLANA_PAY_TO": payTo}, SolanaDevnet, "base58 address"},
+		{map[string]string{"X402_SOLANA_PAY_TO": tokenAccount.String()}, SolanaDevnet, "not a token account"},
+		{map[string]string{"X402_SOLANA_PAY_TO": wallet, "X402_SOLANA_NETWORK": "eip155:1"}, "eip155:1",
+			"not a Solana network"},
+	} {
+		c.env["X402_PAY_TO"] = payTo
+		cfg, err := LoadConfig(func(k string) string { return c.env[k] })
+		if c.problem == "" {
+			if err != nil || cfg.SolanaNetwork != c.network || cfg.SolanaPayTo != wallet {
+				t.Errorf("%v: %+v %v", c.env, cfg, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.problem) {
+			t.Errorf("%v: error %v, want %q", c.env, err, c.problem)
+		}
+	}
+}
+
+func TestSolanaPayments(t *testing.T) {
+	wallet := solanaWallet(t)
+	newPaywall := func(fac *fakeFacilitator) (*Config, *Paywall) {
+		t.Helper()
+		cfg, err := LoadConfig(func(k string) string {
+			return map[string]string{"X402_PAY_TO": payTo, "X402_PRICE": "$0.02", "PUBLIC_URL": "https://codegen.example.com",
+				"X402_SOLANA_PAY_TO": wallet}[k]
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := New(cfg, "/v1/generate", fac)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Initialize(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+
+		return cfg, p
+	}
+
+	fac := &fakeFacilitator{solana: true}
+	cfg, p := newPaywall(fac)
+	if got := p.Networks(); len(got) != 2 || got[1] != SolanaDevnet || p.Dropped() != "" {
+		t.Fatalf("networks %v, dropped %q", got, p.Dropped())
+	}
+	c := serveFasthttp(t, p.Wrap(func(*fasthttp.RequestCtx) (any, error) { return map[string]bool{"ok": true}, nil }))
+	status, header, _ := post(t, c, "http://gate/v1/generate", "x")
+	if status != http.StatusPaymentRequired {
+		t.Fatalf("unpaid: %d", status)
+	}
+	checkRequired(t, header, "https://codegen.example.com/v1/generate")
+	accepts := requiredAccepts(t, header)
+	if len(accepts) != 2 {
+		t.Fatalf("accepts: %v", accepts)
+	}
+	sol := accepts[1]
+	if sol["network"] != SolanaDevnet || sol["payTo"] != wallet || sol["amount"] != "20000" ||
+		sol["asset"] != svm.USDCDevnetAddress || sol["extra"].(map[string]any)["feePayer"] != feePayer {
+		t.Errorf("solana accepts: %v", sol)
+	}
+	// an EVM wallet still pays on Base
+	if status, _, body := post(t, payingClient(t, c), "http://gate/v1/generate", "x"); status != http.StatusOK ||
+		body != goodBody || fac.settled.Load() != 1 {
+		t.Fatalf("paid: %d %s settled %d", status, body, fac.settled.Load())
+	}
+	if pay := cfg.Payment(); len(pay.Alternatives) != 1 || pay.Alternatives[0].PayTo != wallet {
+		t.Errorf("payment: %+v", pay)
+	}
+
+	// a facilitator without Solana: Base payments go on, Solana is dropped
+	cfg, p = newPaywall(&fakeFacilitator{})
+	if got := p.Networks(); len(got) != 1 || got[0] != BaseSepolia || !strings.Contains(p.Dropped(), SolanaDevnet) ||
+		cfg.SolanaPayTo != "" || len(cfg.Payment().Alternatives) != 0 {
+		t.Fatalf("networks %v, dropped %q, cfg %+v", got, p.Dropped(), cfg)
+	}
+	c = serveFasthttp(t, p.Wrap(func(*fasthttp.RequestCtx) (any, error) { return map[string]bool{"ok": true}, nil }))
+	if _, header, _ := post(t, c, "http://gate/v1/generate", "x"); len(requiredAccepts(t, header)) != 1 {
+		t.Errorf("accepts: %v", requiredAccepts(t, header))
+	}
+}
+
+func requiredAccepts(t *testing.T, header http.Header) []map[string]any {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(header.Get("Payment-Required"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var required struct{ Accepts []map[string]any }
+	if err := json.Unmarshal(raw, &required); err != nil {
+		t.Fatal(err)
+	}
+
+	return required.Accepts
 }
