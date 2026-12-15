@@ -69,7 +69,7 @@ the database that has the tables (Go 1.27+):
 
 ```sh
 go run github.com/ruslanBik4/dbEngine/cmd/generate_db -driver postgres -lang csharp \
-  -db_url "postgres://user:password@localhost:5432/app" -dst_path ./Data
+  -db_url "YOUR_DATABASE_URL" -dst_path ./Data
 ```
 
 `-lang` is `go`, `csharp` (Dapper), `rust` (sqlx), `kotlin` (Exposed), `cpp` (SOCI) or `python`

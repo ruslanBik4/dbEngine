@@ -58,7 +58,7 @@ Upsert finds the conflict target itself (primary key or first unique index) and 
 ## Typed Go code
 
 ```sh
-go run github.com/ruslanBik4/dbEngine/cmd/generate_db -db_url "postgres://user:password@localhost:5432/app" -src_path cfg -dst_path ./db
+go run github.com/ruslanBik4/dbEngine/cmd/generate_db -db_url "YOUR_DATABASE_URL" -src_path cfg -dst_path ./db
 # -driver mysql|sqlite|oracle; -lang csharp|rust|kotlin|cpp|python for other languages
 ```
 
