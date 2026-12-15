@@ -20,15 +20,11 @@ The two tools receive only the design or DDL text that Claude sends them and ret
 server cannot read your files or databases. It is run by Guild of Modern
 Crafts (gomc.dev); contact gomc.official@gmail.com.
 
-## Local version
+## Generating code
 
-The plugin in this repository's own marketplace also reads live databases and generates code on
-your machine with a local MCP server:
-
-```text
-/plugin marketplace add ruslanBik4/dbEngine
-/plugin install dbengine@dbengine
-```
+Code generation runs on your machine with dbEngine's open-source `generate_db` command; the
+`database-design` skill shows Claude how to run it. A separate plugin, `dbengine` in the dbEngine
+repository's own marketplace, also reads live databases and generates code locally.
 
 Source and documentation: [github.com/ruslanBik4/dbEngine](https://github.com/ruslanBik4/dbEngine).
 License: GPL-3.0.
