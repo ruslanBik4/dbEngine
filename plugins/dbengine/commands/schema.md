@@ -1,6 +1,6 @@
 ---
 description: Read and explain the tables of a live database
-argument-hint: [database URL] [table ...]
+argument-hint: "[database URL] [table ...]"
 ---
 
 Read the schema with the dbengine `read_schema` tool: `database_url` is `$1` (or `DATABASE_URL`

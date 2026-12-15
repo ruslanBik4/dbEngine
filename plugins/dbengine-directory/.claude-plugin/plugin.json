@@ -1,0 +1,34 @@
+{
+  "name": "dbengine",
+  "displayName": "dbEngine",
+  "version": "1.2.34",
+  "description": "Database-first design: turn DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI designs into CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, check what code generators read from it, and use the dbEngine Go library.",
+  "author": {
+    "name": "Ruslan Bikchentaev",
+    "email": "gomc.official@gmail.com",
+    "url": "https://github.com/ruslanBik4"
+  },
+  "homepage": "https://github.com/ruslanBik4/dbEngine/blob/master/docs/claude-plugin.md",
+  "repository": "https://github.com/ruslanBik4/dbEngine",
+  "license": "GPL-3.0",
+  "keywords": [
+    "database",
+    "sql",
+    "ddl",
+    "dbml",
+    "mermaid",
+    "prisma",
+    "d2",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "oracle",
+    "go"
+  ],
+  "mcpServers": {
+    "dbengine": {
+      "type": "http",
+      "url": "https://gomc.dev/api/codegen/mcp"
+    }
+  }
+}
