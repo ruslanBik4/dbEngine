@@ -41,6 +41,7 @@ Keep that direction in every change: do not add entity annotations, object mappi
 | `cmd/dbengine-mcp`                           | MCP server over stdio for Claude Code and other clients                                    |
 | `mcpserver`                                  | MCP core (JSON-RPC, tools), stdio and HTTP transports                                      |
 | `plugins/dbengine`                           | Claude Code plugin: `.mcp.json`, skills, commands; marketplace in `.claude-plugin/`        |
+| `plugins/dbengine-gemini`                    | Gemini CLI extension: `gemini-extension.json`, `GEMINI.md`, the same skills, TOML commands |
 | `apps/desktop`                               | desktop app (Wails, nested module): `go test -tags webkit2_41 ./...` there                 |
 | `livedb`                                     | read the schema of a live database (all four drivers)                                      |
 | `examples/`                                  | runnable programs; `examples/languages` has one per generated language                     |

@@ -28,3 +28,4 @@ test/
 
 # x402pay/cmd/x402-server binary
 x402pay/cmd/x402-server/x402-server
+.gemini-build/

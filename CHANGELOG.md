@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added: Gemini CLI extension
+
+- `plugins/dbengine-gemini`: the Claude plugin for Gemini CLI — the `dbengine` MCP server (same
+  launcher, release download checked with SHA-256 or `go install`), the skills `database-design`
+  and `dbengine`, `GEMINI.md`, and `/dbengine:design2ddl`, `/dbengine:generate`, `/dbengine:schema`
+  as TOML commands. `DATABASE_URL` and `DBENGINE_MCP` are extension settings. Guide:
+  `docs/gemini-extension.md`.
+
 ### Added: the gozaurus-backend plugin; x402-call can buy
 
 - `plugins/gozaurus-backend`, the second plugin of this marketplace: Go backends from a design

@@ -1,0 +1,558 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 31a130a..a7f57f6 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -41,6 +41,7 @@ Keep that direction in every change: do not add entity annotations, object mappi
+ | `cmd/dbengine-mcp`                           | MCP server over stdio for Claude Code and other clients                                    |
+ | `mcpserver`                                  | MCP core (JSON-RPC, tools), stdio and HTTP transports                                      |
+ | `plugins/dbengine`                           | Claude Code plugin: `.mcp.json`, skills, commands; marketplace in `.claude-plugin/`        |
++| `plugins/dbengine-gemini`                    | Gemini CLI extension: `gemini-extension.json`, `GEMINI.md`, the same skills, TOML commands |
+ | `apps/desktop`                               | desktop app (Wails, nested module): `go test -tags webkit2_41 ./...` there                 |
+ | `livedb`                                     | read the schema of a live database (all four drivers)                                      |
+ | `examples/`                                  | runnable programs; `examples/languages` has one per generated language                     |
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1445132..0348eac 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
+ 
+ ## [Unreleased]
+ 
++### Added: Gemini CLI extension
++
++- `plugins/dbengine-gemini`: the Claude plugin for Gemini CLI — the `dbengine` MCP server (same
++  launcher, release download checked with SHA-256 or `go install`), the skills `database-design`
++  and `dbengine`, `GEMINI.md`, and `/dbengine:design2ddl`, `/dbengine:generate`, `/dbengine:schema`
++  as TOML commands. `DATABASE_URL` and `DBENGINE_MCP` are extension settings. Guide:
++  `docs/gemini-extension.md`.
++
+ ### Added: draw.io, PlantUML and OpenAPI designs
+ 
+ - `generators/design` reads three more formats; `design.Formats` lists all seven, and
+diff --git a/Makefile b/Makefile
+index d49a5d3..fb57374 100644
+--- a/Makefile
++++ b/Makefile
+@@ -9,8 +9,8 @@ ORACLE_URL   ?= oracle://dbengine:dbengine@localhost:1521/FREEPDB1
+ 
+ # files whose "version" follows the release tag; the plugin launcher downloads that release
+ VERSION_FILES := plugins/dbengine/.claude-plugin/plugin.json plugins/dbengine-directory/.claude-plugin/plugin.json \
+-	server.json
+-PLUGIN_LAUNCHER := plugins/dbengine/scripts/dbengine-mcp.sh
++	plugins/dbengine-gemini/gemini-extension.json server.json
++PLUGIN_LAUNCHER := plugins/dbengine/scripts/dbengine-mcp.sh plugins/dbengine-gemini/scripts/dbengine-mcp.sh
+ 
+ define increment
+ 	$(eval v := $(shell git describe --tags --abbrev=0 --match 'v[0-9]*' | sed -Ee 's/^v|-.*//'))
+diff --git a/README.md b/README.md
+index 6cf9011..8c26637 100644
+--- a/README.md
++++ b/README.md
+@@ -297,6 +297,7 @@ server — see [docs/x402-service.md](docs/x402-service.md).
+ | [Other languages](docs/other-languages.md)                                  | generated C#, Rust, Kotlin, C++ and Python code                          |
+ | [From a design](docs/design-import.md)                                      | DBML, Mermaid, Prisma, D2 → `CREATE TABLE` for every database            |
+ | [Claude plugin and MCP](docs/claude-plugin.md)                              | the dbengine Claude Code plugin, the MCP server and its tools            |
++| [Gemini CLI extension](docs/gemini-extension.md)                            | the same server, skills and commands for Gemini CLI                      |
+ | [Desktop app](docs/desktop-app.md)                                          | dbEngine codegen for Windows, macOS and Linux; store packages            |
+ | [Paid codegen API](docs/x402-service.md)                                    | the generators as an x402 pay-per-call HTTP service                      |
+ | [Configuration](docs/configuration.md)                                      | `CfgDB`, connection options, environment variables                       |
+@@ -338,6 +339,10 @@ dbEngine is built to be read, used and extended by coding agents as well as peop
+   `cmd/dbengine-mcp`, or connect to `https://gomc.dev/api/codegen/mcp`. See
+   [docs/claude-plugin.md](docs/claude-plugin.md).
+ 
++- **Gemini CLI extension:** `gemini extensions install ./plugins/dbengine-gemini` from a clone of
++  this repository gives Gemini the same server, skills and `/dbengine:*` commands. See
++  [docs/gemini-extension.md](docs/gemini-extension.md).
++
+ - **Use it without installing anything:** `POST https://gomc.dev/api/codegen/v1/generate` turns
+   `CREATE TABLE` statements — or a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design — into code for any of
+   the
+diff --git a/docs/README.md b/docs/README.md
+index 3ff6ec7..e117c67 100644
+--- a/docs/README.md
++++ b/docs/README.md
+@@ -14,6 +14,7 @@ declarative migrations from DDL files for PostgreSQL.
+ | [Other languages](other-languages.md) | generated C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (DB-API) code  |
+ | [From a design](design-import.md)     | DBML, Mermaid erDiagram, Prisma, D2 → `CREATE TABLE` DDL for each database                 |
+ | [Claude plugin](claude-plugin.md)     | the dbengine Claude Code plugin and the MCP server: tools, install, hosted endpoint        |
++| [Gemini extension](gemini-extension.md) | the same server, skills and commands as a Gemini CLI extension: install, settings        |
+ | [Desktop app](desktop-app.md)         | dbEngine codegen for Windows, macOS, Linux: build, release, store submissions              |
+ | [Paid codegen API](x402-service.md)   | `codegenapi` + `x402pay`: the generators as an x402 pay-per-call HTTP API, deploy, listing |
+ | [Configuration](configuration.md)     | `CfgDB`, connection options, environment variables                                         |
+diff --git a/docs/gemini-extension.md b/docs/gemini-extension.md
+new file mode 100644
+index 0000000..d64d0bf
+--- /dev/null
++++ b/docs/gemini-extension.md
+@@ -0,0 +1,56 @@
++# Gemini CLI extension
++
++[plugins/dbengine-gemini](../plugins/dbengine-gemini) is the [Claude plugin](claude-plugin.md) for
++[Gemini CLI](https://github.com/google-gemini/gemini-cli): the same MCP server, skills and commands,
++in the Gemini extension format.
++
++> "Design a schema for a small shop in DBML, give me the MySQL DDL and Python code for it."
++
++## Install
++
++Gemini CLI installs an extension from the root of a repository or from a local folder, so install it
++from a clone:
++
++```sh
++git clone https://github.com/ruslanBik4/dbEngine
++gemini extensions install ./dbEngine/plugins/dbengine-gemini   # a copy; `gemini extensions update dbengine` after git pull
++gemini extensions link ./dbEngine/plugins/dbengine-gemini      # or a link, for working on the extension
++```
++
++| Part                                              | What it gives Gemini                                                               |
++|---------------------------------------------------|------------------------------------------------------------------------------------|
++| MCP server `dbengine`                             | the [tools](claude-plugin.md#tools), running on your machine                       |
++| skill `database-design`                           | how to write a design, which database decides what, design → DDL → database → code |
++| skill `dbengine`                                  | the Go library: `cfg/DB` migrations, the query builder, `generate_db`              |
++| `GEMINI.md`                                       | a short overview of the tools, loaded in every session                             |
++| `/dbengine:design2ddl <file> [database] [cfg/DB]` | a design file to DDL, and to migration files                                       |
++| `/dbengine:generate <language> [source] [folder]` | code from a design, DDL or a database URL                                          |
++| `/dbengine:schema [url] [tables]`                 | read and explain a live database                                                   |
++
++## Settings
++
++Gemini CLI gives extensions only safe variables such as `HOME` and `PATH`, not your whole shell
++environment. The two variables the server uses are extension settings, asked for at install time
++(both optional) and changed with `gemini extensions config dbengine`:
++
++| Setting        | Meaning                                                                                          |
++|----------------|--------------------------------------------------------------------------------------------------|
++| `DATABASE_URL` | the database `preview`, `generate_code` and `read_schema` use when given no source; kept secret |
++| `DBENGINE_MCP` | a `dbengine-mcp` binary of your own instead of the release download                              |
++
++The server may write files only inside the workspace (`-root ${workspacePath}`).
++
++## Where the server binary comes from
++
++`scripts/dbengine-mcp.sh` works like the Claude plugin's: `$DBENGINE_MCP`, then a copy downloaded
++before (in `$XDG_CACHE_HOME/dbengine-mcp`, by default `~/.cache/dbengine-mcp`), then the
++`dbengine-mcp_<os>_<arch>` asset of the release, accepted only when its SHA-256 matches
++`SHA256SUMS`, then `go install` (Go 1.27+). If Gemini CLI stops waiting during the first build,
++restart it once the build is done. On Windows the script needs `sh` (Git Bash); or set
++`DBENGINE_MCP` to `dbengine-mcp.exe`.
++
++## Releasing
++
++`make patch` (and `minor`, `release`) bump `"version"` in `gemini-extension.json` and `VERSION` in
++its `scripts/dbengine-mcp.sh` together with the Claude plugin; the release workflow builds the
++binaries both download.
+diff --git a/plugins/dbengine-gemini/GEMINI.md b/plugins/dbengine-gemini/GEMINI.md
+new file mode 100644
+index 0000000..feae6c9
+--- /dev/null
++++ b/plugins/dbengine-gemini/GEMINI.md
+@@ -0,0 +1,19 @@
++# dbEngine extension
++
++dbEngine is database-first and **not an ORM**: the schema is the source of truth, and code is
++generated for the database it runs on. Work in this order: **design → DDL → database → code**.
++
++The `dbengine` MCP server gives these tools:
++
++| Tool            | Use it to                                                                                                    |
++|-----------------|--------------------------------------------------------------------------------------------------------------|
++| `design_to_ddl` | turn a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design into CREATE TABLE DDL for one database |
++| `preview`       | check what the generators read from `ddl`, `design` or `database_url`: types, keys, the upsert key           |
++| `generate_code` | write C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) data-access code             |
++| `read_schema`   | read the tables of a live PostgreSQL, MySQL/MariaDB, SQLite or Oracle database                               |
++
++- The skill `database-design` explains how to write a design and go from it to DDL and code; the
++  skill `dbengine` explains the Go library (`cfg/DB` migrations, the query builder, `generate_db`).
++- Go code is not a tool: run `go run github.com/ruslanBik4/dbEngine/cmd/generate_db`.
++- Always show the DDL before creating anything in a real database, and never drop or recreate
++  existing tables without the user's go-ahead.
+diff --git a/plugins/dbengine-gemini/README.md b/plugins/dbengine-gemini/README.md
+new file mode 100644
+index 0000000..b201f75
+--- /dev/null
++++ b/plugins/dbengine-gemini/README.md
+@@ -0,0 +1,29 @@
++# dbengine extension for Gemini CLI
++
++dbEngine as a [Gemini CLI](https://github.com/google-gemini/gemini-cli) extension: an MCP server
++with tools and two skills that teach Gemini the database-first flow — design → DDL → database → code.
++
++```sh
++git clone https://github.com/ruslanBik4/dbEngine
++gemini extensions install ./dbEngine/plugins/dbengine-gemini
++```
++
++| Part                                              | What it gives Gemini                                                   |
++|---------------------------------------------------|------------------------------------------------------------------------|
++| MCP server `dbengine`                             | `design_to_ddl`, `preview`, `generate_code`, `read_schema`             |
++| skill `database-design`                           | how to write a design, choose the database, and go from design to code |
++| skill `dbengine`                                  | the Go library: `cfg/DB` migrations, query builder, `generate_db`      |
++| `GEMINI.md`                                       | a short overview of the tools, loaded in every session                 |
++| `/dbengine:design2ddl <file> [database] [cfg/DB]` | design file → DDL (and migration files)                                |
++| `/dbengine:generate <language> [source] [folder]` | code from a design, DDL or a database URL                              |
++| `/dbengine:schema [url] [tables]`                 | read and explain a live database                                       |
++
++The server binary comes from the GitHub release of this extension's version (checked with
++`SHA256SUMS`); without a release asset for your system it is built with `go install` (Go 1.27+).
++It writes files only inside the workspace Gemini CLI was started in.
++
++Gemini CLI does not pass your shell environment to extensions, so `DATABASE_URL` (the database the
++tools read when given no source) and `DBENGINE_MCP` (a binary of your own) are extension settings:
++the install asks for them, and `gemini extensions config dbengine` changes them later.
++
++Guide: [docs/gemini-extension.md](../../docs/gemini-extension.md).
+diff --git a/plugins/dbengine-gemini/commands/dbengine/design2ddl.toml b/plugins/dbengine-gemini/commands/dbengine/design2ddl.toml
+new file mode 100644
+index 0000000..e05abff
+--- /dev/null
++++ b/plugins/dbengine-gemini/commands/dbengine/design2ddl.toml
+@@ -0,0 +1,18 @@
++description = "Turn a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design into CREATE TABLE DDL for a database"
++
++prompt = """
++Turn a database design into DDL with the dbengine `design_to_ddl` tool.
++
++The arguments are `<design file> [postgres|mysql|sqlite|oracle] [cfg/DB]`: `{{args}}`
++
++- Read the design file (if it is a Markdown file, the tool reads its first mermaid block). Without
++  a file, ask for one.
++- Database: the second argument if given; otherwise the one the design names; otherwise ask whether
++  it is PostgreSQL, MySQL/MariaDB, SQLite or Oracle.
++- If a third argument is given and the database is PostgreSQL, pass it as `migrations_dir` so the
++  dbEngine migration files are written there.
++
++Show the DDL in a sql block, then list anything the conversion decided for the user: foreign keys
++found from Mermaid relationships, junction tables made for many-to-many references, types mapped
++differently on this database. Do not run the DDL against any database unless the user asks.
++"""
+diff --git a/plugins/dbengine-gemini/commands/dbengine/generate.toml b/plugins/dbengine-gemini/commands/dbengine/generate.toml
+new file mode 100644
+index 0000000..6f56481
+--- /dev/null
++++ b/plugins/dbengine-gemini/commands/dbengine/generate.toml
+@@ -0,0 +1,21 @@
++description = "Generate data-access code (C#, Rust, Kotlin, C++, Python) from a design, DDL or a live database"
++
++prompt = """
++Generate data-access code with the dbengine `generate_code` tool.
++
++The arguments are `<csharp|rust|kotlin|cpp|python> [design file | .sql file | database URL] [output folder]`: `{{args}}`
++
++- Language: the first argument (csharp = Dapper, rust = sqlx, kotlin = Exposed, cpp = SOCI,
++  python = DB-API). For Go, run `go run github.com/ruslanBik4/dbEngine/cmd/generate_db` instead.
++  Without a language, ask for one.
++- Source, the second argument: a `.dbml`, `.mmd`, `.md`, `.prisma` or `.d2` file is a `design`; a
++  `.sql` or `.ddl` file is `ddl`; a URL is `database_url`. Without it, the tool uses the
++  extension's `DATABASE_URL` setting; when that is not set either, ask.
++- Output folder, the third argument, passed as `dst_dir`; without it, pick the folder this project
++  keeps such code in and say which one you chose.
++- When the database is not clear from the source, ask for it.
++
++Before generating, call `preview` with the same source and point out tables without a primary key
++(they get no find/update/delete). Afterwards list the files written and show how to call one
++repository from this project's code.
++"""
+diff --git a/plugins/dbengine-gemini/commands/dbengine/schema.toml b/plugins/dbengine-gemini/commands/dbengine/schema.toml
+new file mode 100644
+index 0000000..8208f22
+--- /dev/null
++++ b/plugins/dbengine-gemini/commands/dbengine/schema.toml
+@@ -0,0 +1,15 @@
++description = "Read and explain the tables of a live database"
++
++prompt = """
++Read the schema with the dbengine `read_schema` tool.
++
++The arguments are `[database URL] [table ...]`: `{{args}}`
++
++`database_url` is the first argument when it is a URL; otherwise the tool uses the extension's
++`DATABASE_URL` setting, and every argument is a table to show.
++
++Summarize the tables: primary keys, references between tables (from column names such as
++`<table>_id`), unique keys usable for upsert, auto-increment columns, and anything that would hurt
++generated code (tables without a primary key, columns with types the generators read as text).
++Offer to draw it as a DBML design, which the user can open on dbdiagram.io.
++"""
+diff --git a/plugins/dbengine-gemini/gemini-extension.json b/plugins/dbengine-gemini/gemini-extension.json
+new file mode 100644
+index 0000000..9423f19
+--- /dev/null
++++ b/plugins/dbengine-gemini/gemini-extension.json
+@@ -0,0 +1,29 @@
++{
++  "name": "dbengine",
++  "version": "1.2.37",
++  "description": "Database-first toolkit: turn DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI designs into CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, read live database schemas, and generate data-access code in C#, Rust, Kotlin, C++ and Python that uses each database's own types and SQL.",
++  "mcpServers": {
++    "dbengine": {
++      "command": "sh",
++      "args": [
++        "${extensionPath}${/}scripts${/}dbengine-mcp.sh",
++        "-root",
++        "${workspacePath}"
++      ]
++    }
++  },
++  "contextFileName": "GEMINI.md",
++  "settings": [
++    {
++      "name": "Database URL",
++      "description": "Optional. The database the tools read when given no source, e.g. postgres://user:pass@localhost:5432/app, mysql://..., file:app.db, oracle://...",
++      "envVar": "DATABASE_URL",
++      "sensitive": true
++    },
++    {
++      "name": "dbengine-mcp binary",
++      "description": "Optional. Path to a dbengine-mcp binary of your own; empty downloads the release build.",
++      "envVar": "DBENGINE_MCP"
++    }
++  ]
++}
+diff --git a/plugins/dbengine-gemini/scripts/dbengine-mcp.sh b/plugins/dbengine-gemini/scripts/dbengine-mcp.sh
+new file mode 100755
+index 0000000..5f3eb9f
+--- /dev/null
++++ b/plugins/dbengine-gemini/scripts/dbengine-mcp.sh
+@@ -0,0 +1,84 @@
++#!/bin/sh
++# Starts the dbEngine MCP server for the Gemini CLI extension.
++#
++# The server binary is taken, in this order, from:
++#   1. $DBENGINE_MCP — a binary you built or installed yourself (an extension setting);
++#   2. a copy already downloaded for this extension version;
++#   3. the GitHub release of that version (checked against its SHA256SUMS);
++#   4. `go install`, when Go is installed (the first build takes about a minute:
++#      if Gemini CLI gives up waiting, restart it once the build is done).
++# Everything except the MCP messages goes to stderr.
++set -eu
++
++VERSION="v1.2.37"
++REPO="ruslanBik4/dbEngine"
++HOME_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dbengine-mcp"
++BIN_DIR="$HOME_DIR/bin"
++
++if [ -n "${DBENGINE_MCP:-}" ]; then
++  exec "$DBENGINE_MCP" "$@"
++fi
++
++os=$(uname -s | tr '[:upper:]' '[:lower:]')
++case "$os" in
++  darwin | linux) ;;
++  mingw* | msys* | cygwin*) os=windows ;;
++  *) echo "dbengine extension: no release build for $os; set DBENGINE_MCP to a dbengine-mcp binary" >&2; exit 1 ;;
++esac
++arch=$(uname -m)
++case "$arch" in
++  x86_64 | amd64) arch=amd64 ;;
++  arm64 | aarch64) arch=arm64 ;;
++  *) echo "dbengine extension: no release build for $arch; set DBENGINE_MCP to a dbengine-mcp binary" >&2; exit 1 ;;
++esac
++ext=""
++[ "$os" = windows ] && ext=".exe"
++
++BIN="$BIN_DIR/dbengine-mcp-$VERSION$ext"
++if [ -x "$BIN" ]; then
++  exec "$BIN" "$@"
++fi
++mkdir -p "$BIN_DIR"
++
++fetch() { # url file
++  if command -v curl >/dev/null 2>&1; then
++    curl -fsSL --retry 2 -o "$2" "$1"
++  elif command -v wget >/dev/null 2>&1; then
++    wget -q -O "$2" "$1"
++  else
++    return 1
++  fi
++}
++
++sha256() {
++  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
++  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
++  fi
++}
++
++asset="dbengine-mcp_${os}_${arch}$ext"
++base="${DBENGINE_MCP_BASE_URL:-https://github.com/$REPO/releases/download/$VERSION}"
++tmp="$BIN.$$.tmp"
++if fetch "$base/$asset" "$tmp" 2>/dev/null && fetch "$base/SHA256SUMS" "$tmp.sums" 2>/dev/null; then
++  want=$(grep " $asset\$" "$tmp.sums" | cut -d' ' -f1)
++  got=$(sha256 "$tmp")
++  rm -f "$tmp.sums"
++  if [ -n "$want" ] && [ "$want" = "$got" ]; then
++    chmod +x "$tmp" && mv -f "$tmp" "$BIN"
++    echo "dbengine extension: downloaded dbengine-mcp $VERSION" >&2
++    exec "$BIN" "$@"
++  fi
++  echo "dbengine extension: the checksum of $asset does not match SHA256SUMS; not using it" >&2
++fi
++rm -f "$tmp" "$tmp.sums"
++
++if command -v go >/dev/null 2>&1; then
++  echo "dbengine extension: building dbengine-mcp $VERSION with go install (about a minute, once)" >&2
++  GOBIN="$BIN_DIR" go install "github.com/$REPO/cmd/dbengine-mcp@$VERSION" >&2
++  mv -f "$BIN_DIR/dbengine-mcp$ext" "$BIN"
++  exec "$BIN" "$@"
++fi
++
++echo "dbengine extension: cannot get dbengine-mcp $VERSION: no release download and no Go." >&2
++echo "Install Go 1.27+ (https://go.dev/dl) or build it and set DBENGINE_MCP to its path." >&2
++exit 1
+diff --git a/plugins/dbengine-gemini/skills/database-design/SKILL.md b/plugins/dbengine-gemini/skills/database-design/SKILL.md
+new file mode 100644
+index 0000000..9392a10
+--- /dev/null
++++ b/plugins/dbengine-gemini/skills/database-design/SKILL.md
+@@ -0,0 +1,77 @@
++---
++name: database-design
++description: Design a relational database and turn it into tables and code with dbEngine. Use when the user wants to design or draw a schema, has a DBML (dbdiagram.io), Mermaid erDiagram, Prisma or D2 diagram, asks for CREATE TABLE statements for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, or wants models and repositories generated from a design, DDL or a live database.
++---
++
++# Database design with dbEngine
++
++dbEngine is database-first: the schema is the source of truth, and code is generated from it for
++the database it runs on. Work in this order: **design → DDL → database → code**.
++
++## Tools (dbengine MCP server)
++
++| Tool            | Use it to                                                                                                                                                            |
++|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
++| `design_to_ddl` | turn a design (`design`, optional `format`, `database`) into CREATE TABLE DDL; `migrations_dir: "cfg/DB"` also writes PostgreSQL files for dbEngine migrations       |
++| `preview`       | check what the generators read from `ddl`, `design` or `database_url`: types, nullability, keys, auto-increment, the unique key used for upsert                      |
++| `generate_code` | write C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) code; `dst_dir` writes into the project, otherwise the files come back in the answer |
++| `read_schema`   | read the tables of a live database (`database_url`, or `DATABASE_URL` from the environment)                                                                          |
++
++If the tools are not available, the same steps run from a shell:
++`go run github.com/ruslanBik4/dbEngine/cmd/design2ddl -driver <db> design.dbml` and
++`go run github.com/ruslanBik4/dbEngine/cmd/generate_db -lang <language> ...`.
++
++## Writing a design
++
++Prefer **DBML** when you write the design yourself: it says everything the DDL needs (keys,
++increment, defaults, notes, indexes, references with actions, enums) and pastes into
++dbdiagram.io so the user can see the diagram. Keep the user's format when they bring one.
++
++```dbml
++Project shop { database_type: 'PostgreSQL' }
++
++Enum order_status { new  paid  shipped }
++
++Table customers {
++  id int [pk, increment]
++  email varchar(255) [not null, unique]
++  created_at timestamptz [not null, default: `now()`]
++}
++
++Table orders {
++  id bigint [pk, increment]
++  customer_id int [not null, ref: > customers.id]
++  status order_status [not null, default: 'new']
++  total decimal(12,2) [not null, default: 0]
++  indexes { (customer_id, status) }
++}
++Ref: orders.customer_id > customers.id [delete: cascade]   // or inline ref
++```
++
++Good designs for dbEngine:
++
++- Give every table a primary key: generated repositories need it for find, update and delete.
++- Mark a natural unique key (`email`, `sku`) `unique`: upsert uses it as the conflict target.
++- Use `decimal(p,s)` for money, `timestamptz` for moments in time, enums for small fixed sets.
++- Name tables and columns in snake_case; avoid reserved words (`user`, `order`, `group`) — they
++  work, but every query has to quote them.
++
++Mermaid has no column-level references: the foreign key is found from the relationship (`<parent>_id` on the "many"
++side, added when missing). Say so to the user when you use Mermaid.
++
++## Choosing the database
++
++Ask which database the user runs when it matters and is not clear: the same design becomes
++`serial` on PostgreSQL, `AUTO_INCREMENT` on MySQL, the rowid on SQLite and an identity column on
++Oracle; enums become `CREATE TYPE`, `ENUM(...)` or `CHECK`. Generate DDL for that database only.
++
++## Typical flows
++
++1. **New project, PostgreSQL, Go:** write the DBML, `design_to_ddl` with `migrations_dir: "cfg/DB"`,
++   then use the `dbengine` skill: `dbEngine.NewDB` with `PathCfg` creates and keeps the tables in sync.
++2. **Any database, another language:** `design_to_ddl` → show the DDL → user applies it (or you run
++   it with their client) → `generate_code` with `database_url` or the same `design`.
++3. **Existing database:** `read_schema` to understand it, then `generate_code` with `database_url`.
++
++Always show the DDL before creating anything in a real database, and never drop or recreate
++existing tables without the user's go-ahead.
+diff --git a/plugins/dbengine-gemini/skills/dbengine/SKILL.md b/plugins/dbengine-gemini/skills/dbengine/SKILL.md
+new file mode 100644
+index 0000000..cabd338
+--- /dev/null
++++ b/plugins/dbengine-gemini/skills/dbengine/SKILL.md
+@@ -0,0 +1,69 @@
++---
++name: dbengine
++description: Use the dbEngine Go library (github.com/ruslanBik4/dbEngine) — declarative DDL migrations in cfg/DB, the schema-checked query builder, Insert/Upsert/Select on PostgreSQL, MySQL/MariaDB, SQLite and Oracle, and Go code generation with cmd/generate_db. Use when a Go project imports dbEngine or the user asks to add a table, a migration or a query with it.
++---
++
++# dbEngine in Go projects
++
++dbEngine is **not an ORM**: it reads the live schema and checks every column name against it.
++There are no entity annotations, sessions or lazy loading — do not add them.
++
++## Connect
++
++```go
++cfg := dbEngine.CfgDB{
++	Url:       os.Getenv("DATABASE_URL"),
++	GetSchema: &struct{}{},      // read tables, types and functions
++	PathCfg:   new("cfg/DB"),    // PostgreSQL: apply the DDL files first (Go 1.26+ new(value))
++}
++ctx = context.WithValue(ctx, dbEngine.DB_SETTING, cfg)
++db, err := dbEngine.NewDB(ctx, psql.NewConn(nil, nil, nil))
++// mysql.NewConn() with mysql://user:pass@host:3306/db, sqlite.NewConn() with file:app.db,
++// oracle.NewConn() with oracle://user:pass@host:1521/service
++```
++
++## Schema changes (PostgreSQL): edit DDL files, never write ALTER migrations
++
++```
++cfg/DB/types/<type>.ddl     CREATE TYPE ... AS ENUM (...)
++cfg/DB/table/<table>.ddl    CREATE TABLE <table> (...); then indexes, COMMENT ON, seed INSERTs
++cfg/DB/view/<view>.ddl      views are recreated after tables
++cfg/DB/func/*.ddl           functions
++```
++
++The file name is the table name. On start, `NewDB` compares each file with the live table and adds
++columns, changes types, defaults and NOT NULL, creates indexes and constraints. To change a column,
++edit its line in the `CREATE TABLE`. Columns are never dropped automatically, and array → scalar
++type changes are refused (`ErrArrayToScalar`): write those by hand with the user.
++
++A design (DBML, Mermaid, Prisma, D2) becomes these files with the `design_to_ddl` tool and
++`migrations_dir: "cfg/DB"`, or `design2ddl -migrations cfg/DB design.dbml`.
++
++## Queries
++
++```go
++users := db.Tables["users"]
++id, err := users.Insert(ctx, dbEngine.Columns("name", "email"), dbEngine.Values("Ann", "ann@example.com"))
++_, err = users.Upsert(ctx, dbEngine.Columns("name", "email"), dbEngine.Values("Ann S", "ann@example.com"))
++err = users.SelectAndRunEach(ctx, func(values []any, cols []dbEngine.Column) error { ...; return nil },
++	dbEngine.ColumnsForSelect("id", "name"),
++	dbEngine.WhereForSelect(">=age", "~email"), // operator prefixes: >= <= > < <> ~ (regex) ...
++	dbEngine.ArgsForSelect(18, "@example.com$"),
++	dbEngine.OrderBy("name"), dbEngine.FetchOnlyRows(50))
++```
++
++Upsert finds the conflict target itself (primary key or first unique index) and writes
++`ON CONFLICT`, `ON DUPLICATE KEY UPDATE` or `MERGE` for the database.
++
++## Typed Go code
++
++```sh
++go run github.com/ruslanBik4/dbEngine/cmd/generate_db -db_url "$DATABASE_URL" -src_path cfg -dst_path ./db
++# -driver mysql|sqlite|oracle; -lang csharp|rust|kotlin|cpp|python for other languages
++```
++
++It applies `cfg/DB` first (PostgreSQL), then writes a struct per table and, on PostgreSQL, a method
++per function. Generated files say `DO NOT EDIT`: change the DDL and generate again.
++
++Docs: https://github.com/ruslanBik4/dbEngine/tree/master/docs — migrations.md, query-builder.md,
++databases.md, code-generation.md, design-import.md.

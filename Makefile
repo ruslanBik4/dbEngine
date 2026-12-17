@@ -9,8 +9,8 @@ ORACLE_URL   ?= oracle://dbengine:dbengine@localhost:1521/FREEPDB1
 
 # files whose "version" follows the release tag; the plugin launcher downloads that release
 VERSION_FILES := plugins/dbengine/.claude-plugin/plugin.json plugins/dbengine-directory/.claude-plugin/plugin.json \
-	server.json
-PLUGIN_LAUNCHER := plugins/dbengine/scripts/dbengine-mcp.sh
+	plugins/dbengine-gemini/gemini-extension.json server.json
+PLUGIN_LAUNCHER := plugins/dbengine/scripts/dbengine-mcp.sh plugins/dbengine-gemini/scripts/dbengine-mcp.sh
 
 define increment
 	$(eval v := $(shell git describe --tags --abbrev=0 --match 'v[0-9]*' | sed -Ee 's/^v|-.*//'))

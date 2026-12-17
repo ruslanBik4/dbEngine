@@ -297,6 +297,7 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 | [Other languages](docs/other-languages.md)                                  | generated C#, Rust, Kotlin, C++ and Python code                          |
 | [From a design](docs/design-import.md)                                      | DBML, Mermaid, Prisma, D2 → `CREATE TABLE` for every database            |
 | [Claude plugin and MCP](docs/claude-plugin.md)                              | the dbengine Claude Code plugin, the MCP server and its tools            |
+| [Gemini CLI extension](docs/gemini-extension.md)                            | the same server, skills and commands for Gemini CLI                      |
 | [Desktop app](docs/desktop-app.md)                                          | dbEngine codegen for Windows, macOS and Linux; store packages            |
 | [Paid codegen API](docs/x402-service.md)                                    | the generators as an x402 pay-per-call HTTP service                      |
 | [Configuration](docs/configuration.md)                                      | `CfgDB`, connection options, environment variables                       |
@@ -337,6 +338,10 @@ dbEngine is built to be read, used and extended by coding agents as well as peop
   `/dbengine:design2ddl`, `/dbengine:generate`, `/dbengine:schema`. Any other MCP client: run
   `cmd/dbengine-mcp`, or connect to `https://gomc.dev/api/codegen/mcp`. See
   [docs/claude-plugin.md](docs/claude-plugin.md).
+
+- **Gemini CLI extension:** `gemini extensions install https://github.com/ruslanBik4/dbengine-gemini`
+  gives Gemini the same server, skills and `/dbengine:*` commands. See
+  [docs/gemini-extension.md](docs/gemini-extension.md).
 
 - **Use it without installing anything:** `POST https://gomc.dev/api/codegen/v1/generate` turns
   `CREATE TABLE` statements — or a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design — into code for any of
