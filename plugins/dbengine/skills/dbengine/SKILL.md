@@ -59,7 +59,8 @@ Upsert finds the conflict target itself (primary key or first unique index) and 
 
 ```sh
 go run github.com/ruslanBik4/dbEngine/cmd/generate_db -db_url "$DATABASE_URL" -src_path cfg -dst_path ./db
-# -driver mysql|sqlite|oracle; -lang csharp|rust|kotlin|cpp|python for other languages
+# -driver mysql|sqlite|oracle; -lang csharp|rust|kotlin|cpp|python for other languages;
+# -lang proto -transport grpc|connect for .proto services + a Go server (docs/protobuf.md)
 ```
 
 It applies `cfg/DB` first (PostgreSQL), then writes a struct per table and, on PostgreSQL, a method

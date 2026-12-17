@@ -43,7 +43,9 @@ Request (both POST endpoints; `language` and `package` only for `/v1/generate`):
 
 - `database`: `postgres`, `mysql`, `mariadb`, `sqlite` or `oracle` — the dialect of the DDL and
   of the SQL in the generated code.
-- `language`: `csharp`, `rust`, `kotlin`, `cpp` or `python`. Rust has no Oracle (sqlx has no Oracle driver).
+- `language`: `csharp`, `rust`, `kotlin`, `cpp`, `python` or `proto`. Rust has no Oracle (sqlx has no Oracle driver).
+  `proto` returns a Go module: `.proto` files, buf setup and a server ([Protobuf API](protobuf.md)); it takes
+  `transport` (`grpc`, the default, or `connect`) and `module` (the Go module path), and `package` is the protobuf package.
 - `package`: C# namespace, Kotlin package or C++ namespace (dot separated identifiers); ignored
   for Rust. Defaults: `Generated.Data`, `generated.db`, `db`.
 - `ddl`: `CREATE TABLE` statements, optionally with `CREATE UNIQUE INDEX`,

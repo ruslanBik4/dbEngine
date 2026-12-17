@@ -183,6 +183,25 @@ func TestLocal(t *testing.T) {
 			t.Error(err)
 		}
 	}
+	// proto into the project: a second run keeps the edited Makefile and the field numbers
+	text, out, isErr = call(t, s, "generate_code", map[string]any{"language": "proto", "transport": "connect", "design": dbml, "dst_dir": "api"})
+	if isErr || !strings.Contains(text, "connect-go") || out["transport"] != "connect" {
+		t.Fatalf("proto: %s", text)
+	}
+	if _, err := os.Stat(filepath.Join(root, "api/proto/db/v1/orders.proto")); err != nil {
+		t.Error(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "api/Makefile"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	text, _, isErr = call(t, s, "generate_code", map[string]any{"language": "proto", "design": dbml, "dst_dir": "api"})
+	if isErr || strings.Contains(text, "api/Makefile") || !strings.Contains(text, "api/server/orders.go") {
+		t.Errorf("proto again: %s", text)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "api/Makefile")); string(b) != "mine" {
+		t.Errorf("Makefile was overwritten: %s", b)
+	}
+
 	for _, dir := range []string{"../out", "/etc"} {
 		if text, _, isErr := call(t, s, "generate_code", map[string]any{"language": "python", "design": dbml, "dst_dir": dir}); !isErr || !strings.Contains(text, "outside") {
 			t.Errorf("dst_dir %s: %s", dir, text)

@@ -44,13 +44,15 @@ import (
 )
 
 var (
-	fDriver   = flag.String("driver", "postgres", "database: postgres, mysql, sqlite or oracle")
-	fDbURL    = flag.String("db_url", os.Getenv("DATABASE_URL"), "connection URL (default $DATABASE_URL; for postgres empty means PG* environment variables)")
-	fDstPath  = flag.String("dst_path", "./db", "directory for generated files (overrides 'dst' from creator.yaml)")
-	fCfgPath  = flag.String("src_path", "cfg", "directory with creator.yaml and the DB folder of DDL files")
-	fOnlyShow = flag.Bool("read_only", false, "only print DB schema: no migrations, no code generation")
-	fLang     = flag.String("lang", "go", "language of the generated code: go, csharp, rust, kotlin, cpp or python")
-	fPackage  = flag.String("package", "", "namespace/package of the generated code (csharp, kotlin, cpp); default: last folder of -dst_path")
+	fDriver    = flag.String("driver", "postgres", "database: postgres, mysql, sqlite or oracle")
+	fDbURL     = flag.String("db_url", os.Getenv("DATABASE_URL"), "connection URL (default $DATABASE_URL; for postgres empty means PG* environment variables)")
+	fDstPath   = flag.String("dst_path", "./db", "directory for generated files (overrides 'dst' from creator.yaml)")
+	fCfgPath   = flag.String("src_path", "cfg", "directory with creator.yaml and the DB folder of DDL files")
+	fOnlyShow  = flag.Bool("read_only", false, "only print DB schema: no migrations, no code generation")
+	fLang      = flag.String("lang", "go", "language of the generated code: go, csharp, rust, kotlin, cpp, python or proto")
+	fPackage   = flag.String("package", "", "namespace/package of the generated code (csharp, kotlin, cpp); default: last folder of -dst_path; protobuf package for proto (default db.v1)")
+	fTransport = flag.String("transport", "grpc", "proto: server transport, grpc (grpc-go) or connect (connect-go)")
+	fModule    = flag.String("module", "", "proto: Go module path of the generated server (default example.com/<database>)")
 )
 
 func main() {

@@ -12,7 +12,8 @@ dbEngine is a **database-first** Go toolkit, **not an ORM**. It reads a real dat
 - a schema-checked SQL builder over PostgreSQL (pgx), MySQL/MariaDB, SQLite and Oracle;
 - declarative migrations from plain DDL files (PostgreSQL);
 - code generators that write data access code in Go, C#, Rust, Kotlin, C++ and Python, each using
-  the database's own types and SQL (see the table in [README.md](README.md#not-an-orm));
+  the database's own types and SQL (see the table in [README.md](README.md#not-an-orm)), and a
+  Protocol Buffers API with a Go gRPC/Connect server (`generators/proto`, [docs/protobuf.md](docs/protobuf.md));
 - an importer of database designs (DBML, Mermaid erDiagram, Prisma, D2) that writes the DDL for
   each database (`generators/design`, `cmd/design2ddl`);
 - an MCP server (`mcpserver`, `cmd/dbengine-mcp`) and a Claude Code plugin (`plugins/dbengine`);
@@ -33,10 +34,11 @@ Keep that direction in every change: do not add entity annotations, object mappi
 | `generators/schema`                          | language-neutral model: `FromDB` (live database), `FromDDL` (text), SQL per dialect        |
 | `generators/go`                              | Go generator (quicktemplate in `tpl/*.qtpl`)                                               |
 | `generators/{csharp,rust,kotlin,cpp,python}` | other languages, all on `generators/schema`                                                |
+| `generators/proto`                           | `.proto` services per table, buf setup and a Go server (`grpc` or `connect` transport)     |
 | `generators/design`                          | design formats → `Model` → DDL per database; golden files in `testdata/golden`             |
 | `generators/codegenapi`                      | HTTP-framework-free API core: validation, generation into memory, OpenAPI                  |
 | `x402pay/`                                   | separate Go module: x402 payments (net/http, fasthttp), `cmd/x402-server`, `cmd/x402-call` |
-| `cmd/generate_db`                            | the CLI: `-lang go\|csharp\|rust\|kotlin\|cpp\|python`                                     |
+| `cmd/generate_db`                            | the CLI: `-lang go\|csharp\|rust\|kotlin\|cpp\|python\|proto`                              |
 | `cmd/design2ddl`                             | the CLI: design file → DDL (`-driver`, `-migrations cfg/DB`)                               |
 | `cmd/dbengine-mcp`                           | MCP server over stdio for Claude Code and other clients                                    |
 | `mcpserver`                                  | MCP core (JSON-RPC, tools), stdio and HTTP transports                                      |

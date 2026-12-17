@@ -6,6 +6,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added: Protocol Buffers API with a Go server (`-lang proto`)
+
+- `generators/proto`: a `.proto` file per table with a row message and a service (Get, List,
+  Create, Update with a field mask, Upsert, Delete, as the table allows), the buf setup
+  (`buf.yaml` with STANDARD lint, `buf.gen.yaml`, Makefile) and a Go server over `database/sql`
+  for PostgreSQL, MySQL/MariaDB, SQLite and Oracle, with `cmd/server` (reflection; health for gRPC).
+- The transport is an option: `grpc` (grpc-go, default) or `connect` (connect-go: gRPC, gRPC-Web
+  and HTTP/JSON on one handler).
+- Types: Timestamp for timestamps, Value for JSON, exact decimals as strings, `repeated` for
+  PostgreSQL arrays, MySQL unsigned integers; nullable and defaulted columns are `optional`, and
+  unset fields of defaulted columns are left to the database on insert and upsert.
+- Field numbers are stable: an existing `.proto` file keeps its numbers, dropped columns become
+  `reserved`. Edited scaffolding (go.mod, Makefile, README, cmd/server) is not overwritten.
+- Wired into `cmd/generate_db` (`-lang proto -transport -module`), the codegen API and x402
+  service (`language: proto`, `transport`, `module`), the MCP `generate_code` tool (with `dst_dir`
+  it generates in place, keeping numbers) and the desktop app. Guide: `docs/protobuf.md`.
+
 ### Added: Gemini CLI extension
 
 - `plugins/dbengine-gemini`: the Claude plugin for Gemini CLI — the `dbengine` MCP server (same

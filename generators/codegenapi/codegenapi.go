@@ -28,6 +28,7 @@ import (
 	"github.com/ruslanBik4/dbEngine/generators/csharp"
 	"github.com/ruslanBik4/dbEngine/generators/design"
 	"github.com/ruslanBik4/dbEngine/generators/kotlin"
+	"github.com/ruslanBik4/dbEngine/generators/proto"
 	"github.com/ruslanBik4/dbEngine/generators/python"
 	"github.com/ruslanBik4/dbEngine/generators/rust"
 	"github.com/ruslanBik4/dbEngine/generators/schema"
@@ -46,9 +47,17 @@ var Languages = map[string]string{
 	"kotlin": "Exposed",
 	"cpp":    "SOCI",
 	"python": "DB-API (dataclasses)",
+	"proto":  "Protocol Buffers + Go server (grpc-go or connect-go)",
 }
 
-var languageAliases = map[string]string{"c#": "csharp", "cs": "csharp", "rs": "rust", "kt": "kotlin", "c++": "cpp", "py": "python"}
+// ProtoLibraries name the library of a proto answer by its transport.
+var ProtoLibraries = map[string]string{
+	proto.GRPC:    "Protocol Buffers + grpc-go server",
+	proto.Connect: "Protocol Buffers + connect-go server",
+}
+
+var languageAliases = map[string]string{"c#": "csharp", "cs": "csharp", "rs": "rust", "kt": "kotlin", "c++": "cpp", "py": "python",
+	"protobuf": "proto", "grpc": "proto", "connect": "proto"}
 
 var defaultPackages = map[string]string{"csharp": "Generated.Data", "kotlin": "generated.db", "cpp": "db"}
 
@@ -64,6 +73,10 @@ type Request struct {
 	Design   string `json:"design,omitempty"`
 	Format   string `json:"format,omitempty"` // of the design: dbml, mermaid, prisma, d2, drawio, plantuml, openapi; found from the text when empty
 	Package  string `json:"package,omitempty"`
+	// Transport of a proto server: grpc (default) or connect.
+	Transport string `json:"transport,omitempty"`
+	// Module is the Go module path of a proto answer, example.com/<database> by default.
+	Module string `json:"module,omitempty"`
 }
 
 // Formats of designs.
@@ -77,13 +90,16 @@ type File struct {
 
 // Response is the answer of the generate endpoint.
 type Response struct {
-	Language string   `json:"language"`
-	Library  string   `json:"library"`
-	Database string   `json:"database"`
-	Package  string   `json:"package,omitempty"`
-	Tables   []string `json:"tables"`
-	Files    []File   `json:"files"`
-	DDL      string   `json:"ddl,omitempty"` // the CREATE TABLE statements made from the design
+	Language string `json:"language"`
+	Library  string `json:"library"`
+	Database string `json:"database"`
+	Package  string `json:"package,omitempty"`
+	// Transport and Module of a proto answer.
+	Transport string   `json:"transport,omitempty"`
+	Module    string   `json:"module,omitempty"`
+	Tables    []string `json:"tables"`
+	Files     []File   `json:"files"`
+	DDL       string   `json:"ddl,omitempty"` // the CREATE TABLE statements made from the design
 }
 
 // BadRequestError is an input error: answer it with 400, so a paid request is not charged.
@@ -223,16 +239,29 @@ func NormalizeLanguage(req *Request) error {
 
 func normalizeLanguage(req *Request, driver string) error {
 	lang := strings.ToLower(strings.TrimSpace(req.Language))
+	if lang == "connect" && strings.TrimSpace(req.Transport) == "" {
+		req.Transport = proto.Connect
+	}
 	if alias, ok := languageAliases[lang]; ok {
 		lang = alias
 	}
 	if _, ok := Languages[lang]; !ok {
-		return badRequest("language must be one of csharp, rust, kotlin, cpp, python")
+		return badRequest("language must be one of csharp, rust, kotlin, cpp, python, proto")
 	}
 	if lang == "rust" && driver == schema.Oracle {
-		return badRequest("rust (sqlx) has no Oracle driver: use csharp, kotlin, cpp or python for oracle")
+		return badRequest("rust (sqlx) has no Oracle driver: use csharp, kotlin, cpp, python or proto for oracle")
 	}
 	req.Language = lang
+
+	if lang == "proto" {
+		opt := proto.Options{Package: req.Package, Module: req.Module, Transport: req.Transport}
+		if err := opt.Normalize("db"); err != nil {
+			return badRequest("%s", strings.TrimPrefix(err.Error(), "proto: "))
+		}
+		req.Package, req.Module, req.Transport = opt.Package, opt.Module, opt.Transport
+		return nil
+	}
+	req.Transport, req.Module = "", ""
 
 	if lang == "rust" || lang == "python" {
 		req.Package = ""
@@ -268,6 +297,8 @@ func Generate(s *schema.Schema, req *Request) (*Response, error) {
 		err = cpp.Generate(s, cpp.Options{Dst: dir, Namespace: schema.Snake(req.Package)})
 	case "python":
 		err = python.Generate(s, python.Options{Dst: dir})
+	case "proto":
+		err = proto.Generate(s, proto.Options{Dst: dir, Package: req.Package, Module: req.Module, Transport: req.Transport})
 	default:
 		err = badRequest("unknown language %q", req.Language)
 	}
@@ -279,7 +310,10 @@ func Generate(s *schema.Schema, req *Request) (*Response, error) {
 	}
 
 	res := &Response{Language: req.Language, Library: Languages[req.Language], Database: req.Database,
-		Package: req.Package, Tables: make([]string, 0, len(s.Tables)), Files: []File{}}
+		Package: req.Package, Transport: req.Transport, Module: req.Module, Tables: make([]string, 0, len(s.Tables)), Files: []File{}}
+	if lib, ok := ProtoLibraries[req.Transport]; ok && req.Language == "proto" {
+		res.Library = lib
+	}
 	if req.Design != "" {
 		res.DDL = req.DDL
 	}

@@ -66,7 +66,7 @@ Oracle; enums become `CREATE TYPE`, `ENUM(...)` or `CHECK`. Generate DDL for tha
 
 This plugin stops at DDL: it does not generate code or connect to databases. When the user wants
 data-access code, tell them that dbEngine's `generate_db` command does it on their own machine
-for Go, C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (DB-API), and point them
+for Go, C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (DB-API), or a protobuf API with a Go gRPC/Connect server, and point them
 to code-generation.md in the dbEngine documentation. Do not install or run it for them.
 
 Always show the DDL before creating anything in a real database, and never drop or recreate

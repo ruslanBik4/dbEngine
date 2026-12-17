@@ -15,12 +15,13 @@ import (
 	"github.com/ruslanBik4/dbEngine/generators/cpp"
 	"github.com/ruslanBik4/dbEngine/generators/csharp"
 	"github.com/ruslanBik4/dbEngine/generators/kotlin"
+	"github.com/ruslanBik4/dbEngine/generators/proto"
 	"github.com/ruslanBik4/dbEngine/generators/python"
 	"github.com/ruslanBik4/dbEngine/generators/rust"
 	"github.com/ruslanBik4/dbEngine/generators/schema"
 )
 
-// generateOther writes code for -lang csharp, rust, kotlin, cpp or python.
+// generateOther writes code for -lang csharp, rust, kotlin, cpp, python or proto.
 func generateOther(db *dbEngine.DB, dst string) error {
 	driver := map[string]string{
 		"postgres": schema.Postgres, "postgresql": schema.Postgres, "mysql": schema.MySQL, "mariadb": schema.MySQL,
@@ -48,8 +49,14 @@ func generateOther(db *dbEngine.DB, dst string) error {
 		err = cpp.Generate(s, cpp.Options{Dst: dst, Namespace: schema.Snake(pkg)})
 	case "python", "py":
 		err = python.Generate(s, python.Options{Dst: dst})
+	case "proto", "protobuf", "grpc", "connect":
+		transport := *fTransport
+		if *fLang == "connect" {
+			transport = proto.Connect
+		}
+		err = proto.Generate(s, proto.Options{Dst: dst, Package: *fPackage, Module: *fModule, Transport: transport})
 	default:
-		return fmt.Errorf("unknown -lang %q: use go, csharp, rust, kotlin, cpp or python", *fLang)
+		return fmt.Errorf("unknown -lang %q: use go, csharp, rust, kotlin, cpp, python or proto", *fLang)
 	}
 	if err != nil {
 		return err

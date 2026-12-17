@@ -57,6 +57,49 @@ func TestGenerateAll(t *testing.T) {
 	}
 }
 
+func TestGenerateProto(t *testing.T) {
+	for _, db := range []string{"postgres", "mysql", "sqlite", "oracle"} {
+		for _, lang := range []string{"proto", "grpc", "connect"} {
+			req := &Request{Database: db, Language: lang, DDL: DDLs[db], Package: "shop"}
+			s, err := Limits{}.Parse(req, true)
+			if err != nil {
+				t.Fatal(db, lang, err)
+			}
+			res, err := Generate(s, req)
+			if err != nil {
+				t.Fatal(db, lang, err)
+			}
+			want := "grpc"
+			if lang == "connect" {
+				want = "connect"
+			}
+			if res.Language != "proto" || res.Transport != want || res.Package != "shop.v1" || res.Module != "example.com/db" ||
+				res.Library != ProtoLibraries[want] {
+				t.Errorf("%s/%s: %+v", db, lang, res)
+			}
+			paths := map[string]bool{}
+			for _, f := range res.Files {
+				paths[f.Path] = true
+			}
+			for _, p := range []string{"proto/shop/v1/customers.proto", "server/customers.go", "server/dbengine.go",
+				"server/server.go", "cmd/server/main.go", "go.mod", "buf.yaml", "buf.gen.yaml", "Makefile", "README.md"} {
+				if !paths[p] {
+					t.Errorf("%s/%s: no %s in %v", db, lang, p, paths)
+				}
+			}
+		}
+	}
+
+	req := &Request{Database: "sqlite", Language: "proto", DDL: DDLs["sqlite"], Transport: "http"}
+	if _, err := (Limits{}).Parse(req, true); err == nil || !IsBadRequest(err) || !strings.Contains(err.Error(), "transport") {
+		t.Errorf("bad transport: %v", err)
+	}
+	req = &Request{Database: "sqlite", Language: "csharp", DDL: DDLs["sqlite"], Transport: "connect", Module: "x"}
+	if _, err := (Limits{}).Parse(req, true); err != nil || req.Transport != "" || req.Module != "" {
+		t.Errorf("transport of csharp: %+v %v", req, err)
+	}
+}
+
 func TestParseNormalizes(t *testing.T) {
 	req := &Request{Database: " MariaDB ", Language: "C#", DDL: DDLs["mysql"]}
 	if _, err := (Limits{}).Parse(req, true); err != nil {

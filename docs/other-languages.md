@@ -12,6 +12,7 @@ library, so the generated code needs neither Go nor dbEngine at run time:
 | `kotlin`       | [JetBrains Exposed](https://github.com/JetBrains/Exposed) 1.x | PostgreSQL, MySQL/MariaDB, SQLite, Oracle                     |
 | `cpp`          | [SOCI](https://github.com/SOCI/soci) 4.0+, C++17              | PostgreSQL, MySQL/MariaDB, SQLite, Oracle                     |
 | `python`       | dataclasses + DB-API 2.0 (PEP 249), Python 3.10+              | PostgreSQL, MySQL/MariaDB, SQLite, Oracle                     |
+| `proto`        | Protocol Buffers + Go server (grpc-go or connect-go), see [Protobuf API](protobuf.md) | PostgreSQL, MySQL/MariaDB, SQLite, Oracle |
 
 ```sh
 go run github.com/ruslanBik4/dbEngine/cmd/generate_db -driver mysql -db_url "mysql://root:root@localhost:3306/shop" \
@@ -20,7 +21,7 @@ go run github.com/ruslanBik4/dbEngine/cmd/generate_db -driver mysql -db_url "mys
 
 | Flag                                           |                                                                                                                                       |
 |------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| `-lang`                                        | `go`, `csharp`, `rust`, `kotlin`, `cpp` or `python`                                                                                   |
+| `-lang`                                        | `go`, `csharp`, `rust`, `kotlin`, `cpp`, `python` or `proto` (with `-transport` and `-module`, see [Protobuf API](protobuf.md))        |
 | `-package`                                     | C# namespace, Kotlin package or C++ namespace; default: the last folder of `-dst_path`. Python: the package is the `-dst_path` folder |
 | `-driver`, `-db_url`, `-src_path`, `-dst_path` | as for Go code, see [Code generation](code-generation.md)                                                                             |
 
