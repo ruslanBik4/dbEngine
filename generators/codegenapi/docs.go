@@ -10,7 +10,7 @@ import "strings"
 const (
 	Name        = "dbEngine codegen"
 	Description = "Generates typed models and data-access code (C# Dapper, Rust sqlx, Kotlin Exposed, C++ SOCI, " +
-		"Python dataclasses + DB-API) for PostgreSQL, MySQL, MariaDB, SQLite and Oracle from SQL CREATE TABLE " +
+		"Python dataclasses + DB-API) or a Protocol Buffers API with a Go gRPC/Connect server for PostgreSQL, MySQL, MariaDB, SQLite and Oracle from SQL CREATE TABLE " +
 		"statements or from a database design in DBML (dbdiagram.io), Mermaid erDiagram, Prisma schema or D2; " +
 		"a design also gets the CREATE TABLE DDL for the chosen database."
 	Source = "https://github.com/ruslanBik4/dbEngine"
@@ -33,7 +33,7 @@ func MCPNote(_, _ string) string {
 
 // Tags of the service.
 var Tags = []string{"code-generation", "sql", "database", "orm", "developer-tools", "csharp", "rust", "kotlin", "cpp", "python",
-	"dbml", "mermaid", "prisma", "d2", "schema-design", "ddl"}
+	"protobuf", "grpc", "connect", "dbml", "mermaid", "prisma", "d2", "schema-design", "ddl"}
 
 // ExampleDesignRequest is a request with a design instead of DDL.
 var ExampleDesignRequest = map[string]any{
@@ -86,8 +86,17 @@ var RequestSchema = map[string]any{
 				"With a design it defaults to the database the design names, else postgres",
 		},
 		"language": map[string]any{
-			"type": "string", "enum": []string{"csharp", "rust", "kotlin", "cpp", "python"},
-			"description": "csharp = Dapper, rust = sqlx (no oracle), kotlin = Exposed, cpp = SOCI, python = dataclasses + DB-API",
+			"type": "string", "enum": []string{"csharp", "rust", "kotlin", "cpp", "python", "proto"},
+			"description": "csharp = Dapper, rust = sqlx (no oracle), kotlin = Exposed, cpp = SOCI, python = dataclasses + DB-API, " +
+				"proto = .proto files (a row message and a CRUD service per table), buf setup and a Go server over database/sql",
+		},
+		"transport": map[string]any{
+			"type": "string", "enum": []string{"grpc", "connect"},
+			"description": "proto only: the Go server, grpc = google.golang.org/grpc (default), " +
+				"connect = connectrpc.com/connect (gRPC, gRPC-Web and HTTP/JSON on one handler)",
+		},
+		"module": map[string]any{
+			"type": "string", "description": "proto only: Go module path of the generated server, example.com/db by default",
 		},
 		"ddl": map[string]any{
 			"type":        "string",
@@ -104,7 +113,8 @@ var RequestSchema = map[string]any{
 			"description": "format of the design; found from the text when omitted",
 		},
 		"package": map[string]any{
-			"type": "string", "description": "namespace (C#), package (Kotlin) or namespace (C++); ignored for Rust and Python",
+			"type": "string", "description": "namespace (C#), package (Kotlin), namespace (C++) or protobuf package " +
+				"(proto, db.v1 by default; .v1 is added without a version); ignored for Rust and Python",
 		},
 	},
 	"required": []string{"language"},
@@ -115,12 +125,14 @@ var RequestSchema = map[string]any{
 var ResponseSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
-		"language": map[string]any{"type": "string"},
-		"library":  map[string]any{"type": "string"},
-		"database": map[string]any{"type": "string"},
-		"package":  map[string]any{"type": "string"},
-		"tables":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-		"ddl":      map[string]any{"type": "string", "description": "CREATE TABLE statements made from the design"},
+		"language":  map[string]any{"type": "string"},
+		"library":   map[string]any{"type": "string"},
+		"database":  map[string]any{"type": "string"},
+		"package":   map[string]any{"type": "string"},
+		"transport": map[string]any{"type": "string", "description": "proto: grpc or connect"},
+		"module":    map[string]any{"type": "string", "description": "proto: Go module path"},
+		"tables":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		"ddl":       map[string]any{"type": "string", "description": "CREATE TABLE statements made from the design"},
 		"files": map[string]any{"type": "array", "items": map[string]any{
 			"type": "object",
 			"properties": map[string]any{

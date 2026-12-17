@@ -15,6 +15,7 @@ import (
 
 	"github.com/ruslanBik4/dbEngine/generators/codegenapi"
 	"github.com/ruslanBik4/dbEngine/generators/design"
+	"github.com/ruslanBik4/dbEngine/generators/proto"
 	"github.com/ruslanBik4/dbEngine/generators/schema"
 )
 
@@ -48,6 +49,8 @@ type args struct {
 	DatabaseURL   string   `json:"database_url"`
 	Language      string   `json:"language"`
 	Package       string   `json:"package"`
+	Transport     string   `json:"transport"`
+	Module        string   `json:"module"`
 	DstDir        string   `json:"dst_dir"`
 	MigrationsDir string   `json:"migrations_dir"`
 	Tables        []string `json:"tables"`
@@ -125,13 +128,17 @@ func (s *Server) makeTools() []tool {
 	if !s.opt.NoGenerate {
 		genProps := map[string]any{
 			"language": map[string]any{"type": "string", "enum": languageNames(),
-				"description": "csharp = Dapper, rust = sqlx (no Oracle), kotlin = Exposed, cpp = SOCI, python = dataclasses + DB-API"},
-			"package": map[string]any{"type": "string", "description": "C# namespace, Kotlin package or C++ namespace; " +
-				"ignored for Rust and Python"},
-			"ddl": propDDL, "design": propDesign, "format": propFormat, "database": propDatabase,
+				"description": "csharp = Dapper, rust = sqlx (no Oracle), kotlin = Exposed, cpp = SOCI, python = dataclasses + DB-API, " +
+					"proto = .proto files with a CRUD service per table, buf setup and a Go server (a Go module)"},
+			"package": map[string]any{"type": "string", "description": "C# namespace, Kotlin package, C++ namespace or " +
+				"protobuf package (proto, db.v1 by default); ignored for Rust and Python"},
+			"transport": map[string]any{"type": "string", "enum": []string{"grpc", "connect"},
+				"description": "proto only: grpc = grpc-go server (default), connect = connect-go server (gRPC, gRPC-Web and HTTP/JSON)"},
+			"module": map[string]any{"type": "string", "description": "proto only: Go module path, example.com/db by default"},
+			"ddl":    propDDL, "design": propDesign, "format": propFormat, "database": propDatabase,
 		}
 		genDesc := "Generate models and data-access code for every table: C# (Dapper), Rust (sqlx), Kotlin (Exposed), " +
-			"C++ (SOCI) or Python (dataclasses + DB-API), with SQL written for the database (RETURNING, ON CONFLICT, " +
+			"C++ (SOCI), Python (dataclasses + DB-API), or a Protocol Buffers API with a Go gRPC/Connect server (proto), with SQL written for the database (RETURNING, ON CONFLICT, " +
 			"ON DUPLICATE KEY, MERGE, identity columns ...). Give ddl or design"
 		if withURL {
 			genProps["database_url"] = urlProp
@@ -213,7 +220,7 @@ func (s *Server) designToDDL(_ context.Context, raw json.RawMessage) (string, an
 // source reads the tables from ddl, design or database_url.
 func (s *Server) source(ctx context.Context, a *args, needLanguage bool) (*schema.Schema, *codegenapi.Request, error) {
 	req := &codegenapi.Request{DDL: a.DDL, Design: a.Design, Format: a.Format, Database: a.Database,
-		Language: a.Language, Package: a.Package}
+		Language: a.Language, Package: a.Package, Transport: a.Transport, Module: a.Module}
 	given := 0
 	for _, v := range []string{a.DDL, a.Design, a.DatabaseURL} {
 		if strings.TrimSpace(v) != "" {
@@ -331,6 +338,21 @@ func (s *Server) generate(ctx context.Context, raw json.RawMessage) (string, any
 	}
 
 	var b strings.Builder
+	if a.DstDir != "" && res.Language == "proto" && s.opt.Root != "" {
+		// into the project: keep field numbers and edited files, as the command line does
+		written, err := s.writeProto(sch, req, a.DstDir, res)
+		if err != nil {
+			return "", nil, err
+		}
+		_, _ = fmt.Fprintf(&b, "%s (%s) for %d tables of %s, written:\n", res.Language, res.Library, len(res.Tables), res.Database)
+		for _, p := range written {
+			b.WriteString("  " + p + "\n")
+		}
+		b.WriteString("\nNext: make tools && make generate, then DATABASE_URL=... make run\n")
+		out := map[string]any{"language": res.Language, "library": res.Library, "database": res.Database,
+			"transport": res.Transport, "module": res.Module, "tables": res.Tables, "written": written}
+		return b.String(), out, nil
+	}
 	if a.DstDir != "" {
 		if s.opt.Root == "" {
 			return "", nil, errorf("this server does not write files: leave out dst_dir")
@@ -371,6 +393,37 @@ func (s *Server) generate(ctx context.Context, raw json.RawMessage) (string, any
 }
 
 // write writes files into dir under the root and returns their paths relative to the root.
+// writeProto runs the proto generator in dir: the existing .proto files keep
+// their field numbers and edited scaffolding (go.mod, Makefile, cmd/server ...)
+// is kept. It returns the files it wrote.
+func (s *Server) writeProto(sch *schema.Schema, req *codegenapi.Request, dir string, res *codegenapi.Response) ([]string, error) {
+	base, err := s.inRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	existed := map[string]bool{}
+	for _, f := range res.Files {
+		if _, err := os.Stat(filepath.Join(base, filepath.FromSlash(f.Path))); err == nil {
+			existed[f.Path] = true
+		}
+	}
+	err = proto.Generate(sch, proto.Options{Dst: base, Package: req.Package, Module: req.Module, Transport: req.Transport})
+	if err != nil {
+		return nil, err
+	}
+
+	var written []string
+	for _, f := range res.Files {
+		generated := strings.HasPrefix(f.Path, "proto/") || strings.HasPrefix(f.Path, "server/")
+		if generated || !existed[f.Path] {
+			rel, _ := filepath.Rel(s.opt.Root, filepath.Join(base, filepath.FromSlash(f.Path)))
+			written = append(written, filepath.ToSlash(rel))
+		}
+	}
+
+	return written, nil
+}
+
 func (s *Server) write(dir string, files map[string]string) ([]string, error) {
 	base, err := s.inRoot(dir)
 	if err != nil {

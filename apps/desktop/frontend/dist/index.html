@@ -601,10 +601,12 @@
 					<option value="kotlin">Kotlin · Exposed</option>
 					<option value="cpp">C++ · SOCI</option>
 					<option selected value="python">Python · DB-API</option>
+					<option value="grpc">Protobuf · gRPC (Go)</option>
+					<option value="connect">Protobuf · Connect (Go)</option>
 				</select>
 			</label>
 		</div>
-		<label class="field" id="package-field"><span data-i18n="package">Простір імен / пакет (C#, Kotlin, C++)</span>
+		<label class="field" id="package-field"><span data-i18n="package">Простір імен / пакет (C#, Kotlin, C++, protobuf)</span>
 			<input id="package" placeholder="Shop.Db" spellcheck="false" type="text">
 		</label>
 		<div class="actions">
@@ -682,7 +684,7 @@
 			urlHint: "Таблиці читаються лише на вашому комп'ютері; адреса з паролем нікуди не надсилається і не зберігається.",
 			database: "База даних",
 			language: "Мова коду",
-			package: "Простір імен / пакет (C#, Kotlin, C++)",
+			package: "Простір імен / пакет (C#, Kotlin, C++, protobuf)",
 			previewBtn: "Таблиці та DDL",
 			generateBtn: "Згенерувати код",
 			result: "Результат",
@@ -726,7 +728,7 @@
 			urlHint: "The tables are read on your computer only; the URL with its password is not sent anywhere or stored.",
 			database: "Database",
 			language: "Code language",
-			package: "Namespace / package (C#, Kotlin, C++)",
+			package: "Namespace / package (C#, Kotlin, C++, protobuf)",
 			previewBtn: "Tables and DDL",
 			generateBtn: "Generate code",
 			result: "Result",

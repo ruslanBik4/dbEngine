@@ -9,7 +9,7 @@ The `dbengine` MCP server gives these tools:
 |-----------------|--------------------------------------------------------------------------------------------------------------|
 | `design_to_ddl` | turn a DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI design into CREATE TABLE DDL for one database |
 | `preview`       | check what the generators read from `ddl`, `design` or `database_url`: types, keys, the upsert key           |
-| `generate_code` | write C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) data-access code             |
+| `generate_code` | write C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) data-access code, or a protobuf API with a Go gRPC/Connect server (`proto`) |
 | `read_schema`   | read the tables of a live PostgreSQL, MySQL/MariaDB, SQLite or Oracle database                               |
 
 - The skill `database-design` explains how to write a design and go from it to DDL and code; the

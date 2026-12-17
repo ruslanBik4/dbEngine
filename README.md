@@ -8,7 +8,8 @@
 **Database-first toolkit for Go — not an ORM.** dbEngine reads the database you already have (PostgreSQL, MySQL/MariaDB,
 SQLite, Oracle — or just their `CREATE TABLE` statements) and gives you
 a schema-checked SQL builder, declarative migrations from plain DDL files (PostgreSQL), and generated
-code in Go, C#, Rust, Kotlin, C++ and Python that follows each database's own types and SQL.
+code in Go, C#, Rust, Kotlin, C++ and Python that follows each database's own types and SQL — or a
+Protocol Buffers API with a ready Go gRPC/Connect server.
 No database yet? Start from a design in DBML (dbdiagram.io), Mermaid, Prisma, D2, draw.io, PlantUML or an OpenAPI
 document.
 
@@ -63,6 +64,9 @@ the lowest common denominator of types, and SQL you do not see. dbEngine goes th
 - **Typed code when you want it, in six languages.** `cmd/generate_db` writes a struct per
   table for Go (and, for PostgreSQL, a method per PL/pgSQL function), and the data access
   layer for C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) and Python (dataclasses + DB-API).
+- **An API in one command.** `-lang proto` writes a `.proto` file with a CRUD service per table, the buf
+  setup and a Go server (grpc-go or connect-go) over `database/sql`; field numbers stay stable across
+  schema changes. See [docs/protobuf.md](docs/protobuf.md).
 - **Start from a design.** `cmd/design2ddl` turns a DBML (dbdiagram.io), Mermaid `erDiagram`, Prisma
   or D2 diagram into `CREATE TABLE` DDL written for PostgreSQL, MySQL/MariaDB, SQLite or Oracle.
 - **Batteries for data loading:** `COPY` from CSV and an Excel importer (`.xlsx` and legacy `.xls`).
@@ -279,6 +283,10 @@ go run github.com/ruslanBik4/dbEngine/cmd/generate_db -driver mysql -db_url "$MY
 
 See [docs/other-languages.md](docs/other-languages.md) and [examples/languages](examples/languages).
 
+Or an API: `-lang proto` (with `-transport grpc|connect`) writes `.proto` files with a Get/List/Create/Update/Upsert/Delete
+service per table, the buf setup and a Go server over `database/sql` that runs as it is — see
+[docs/protobuf.md](docs/protobuf.md).
+
 No database at hand? `schema.FromDDL` reads the same tables from `CREATE TABLE` statements (including `pg_dump -s` and
 `mysqldump --no-data` output), and
 [`generators/codegenapi`](generators/codegenapi) turns the generators into an HTTP API that
@@ -295,6 +303,7 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 | [Query builder](docs/query-builder.md)                                      | options, operators, scanning results                                     |
 | [Code generation](docs/code-generation.md)                                  | `cmd/generate_db` and the generated API                                  |
 | [Other languages](docs/other-languages.md)                                  | generated C#, Rust, Kotlin, C++ and Python code                          |
+| [Protobuf API](docs/protobuf.md)                                            | `.proto` services per table and a Go gRPC/Connect server                 |
 | [From a design](docs/design-import.md)                                      | DBML, Mermaid, Prisma, D2 → `CREATE TABLE` for every database            |
 | [Claude plugin and MCP](docs/claude-plugin.md)                              | the dbengine Claude Code plugin, the MCP server and its tools            |
 | [Gemini CLI extension](docs/gemini-extension.md)                            | the same server, skills and commands for Gemini CLI                      |
@@ -319,6 +328,7 @@ server — see [docs/x402-service.md](docs/x402-service.md).
 | [`dbEngine/excel`](dbEngine/excel)                                                                                                                         | import `.xlsx`/`.xls` worksheets into a table                                                    |
 | [`generators/go`](generators/go)                                                                                                                           | Go code generator used by `cmd/generate_db`                                                      |
 | [`generators/csharp`](generators/csharp), [`rust`](generators/rust), [`kotlin`](generators/kotlin), [`cpp`](generators/cpp), [`python`](generators/python) | generators for other languages, on the language-neutral [`generators/schema`](generators/schema) |
+| [`generators/proto`](generators/proto)                                                                                                                     | `.proto` files, buf setup and a Go gRPC/Connect server per database                              |
 | [`dbEngine/mock`](dbEngine/mock)                                                                                                                           | testify mocks for unit tests                                                                     |
 | [`generators/design`](generators/design)                                                                                                                   | DBML, Mermaid, Prisma and D2 designs → DDL per database (`cmd/design2ddl`)                       |
 | [`generators/codegenapi`](generators/codegenapi)                                                                                                           | the code generation API (validation, generation, OpenAPI), framework-free                        |

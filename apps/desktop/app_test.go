@@ -28,6 +28,10 @@ func TestPreviewAndGenerate(t *testing.T) {
 	if err != nil || r.Code.DDL != "" || r.Preview.DDL != "" {
 		t.Fatalf("generate from ddl: %v %+v", err, r)
 	}
+	r, err = a.Generate(Input{Source: "design", Text: dbml, Database: "postgres", Language: "connect"})
+	if err != nil || r.Code.Language != "proto" || r.Code.Transport != "connect" {
+		t.Fatalf("generate proto: %v %+v", err, r)
+	}
 	for _, in := range []Input{
 		{Source: "url"},
 		{Source: "url", URL: "http://nowhere"},

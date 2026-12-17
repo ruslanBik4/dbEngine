@@ -14,7 +14,7 @@ the database it runs on. Work in this order: **design → DDL → database → c
 |-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `design_to_ddl` | turn a design (`design`, optional `format`, `database`) into CREATE TABLE DDL; `migrations_dir: "cfg/DB"` also writes PostgreSQL files for dbEngine migrations       |
 | `preview`       | check what the generators read from `ddl`, `design` or `database_url`: types, nullability, keys, auto-increment, the unique key used for upsert                      |
-| `generate_code` | write C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) code; `dst_dir` writes into the project, otherwise the files come back in the answer |
+| `generate_code` | write C# (Dapper), Rust (sqlx), Kotlin (Exposed), C++ (SOCI) or Python (DB-API) code, or `proto`: a protobuf API with a Go gRPC/Connect server (`transport`); `dst_dir` writes into the project, otherwise the files come back in the answer |
 | `read_schema`   | read the tables of a live database (`database_url`, or `DATABASE_URL` from the environment)                                                                          |
 
 If the tools are not available, the same steps run from a shell:
