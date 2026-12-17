@@ -605,7 +605,8 @@ def to_datetime(v: Any) -> Any:
     if v is None or isinstance(v, datetime.datetime):
         return v
     if isinstance(v, datetime.date):
-        return datetime.datetime(v.year, v.month, v.day)  # noqa: DTZ001 - a DATE has no zone
+        # a DATE has no zone: midnight, naive
+        return datetime.datetime.combine(v, datetime.time.min)
     return datetime.datetime.fromisoformat(str(v))
 
 
