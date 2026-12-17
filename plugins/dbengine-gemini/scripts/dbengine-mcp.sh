@@ -10,7 +10,7 @@
 # Everything except the MCP messages goes to stderr.
 set -eu
 
-VERSION="v1.2.37"
+VERSION="v1.2.38"
 REPO="ruslanBik4/dbEngine"
 HOME_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dbengine-mcp"
 BIN_DIR="$HOME_DIR/bin"
