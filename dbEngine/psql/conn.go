@@ -62,7 +62,9 @@ func NoticeHandler(fnc pgconn.NoticeHandler) BuildConnOptions {
 	}
 }
 
-// NoticeHandler set same custom method on ApiRoute
+// Channels sets the channels to LISTEN: each gets a goroutine with its own
+// connection (not one of the pool) that passes every NOTIFY to ChannelHandler
+// and reconnects after errors, see IsReconnectMarker
 func Channels(channels ...string) BuildConnOptions {
 	return func(c *Conn) {
 		c.channels = channels
@@ -874,51 +876,96 @@ func (c *Conn) GetNotice(conn *pgxpool.Conn) (n *pgconn.Notice, ok bool) {
 	return
 }
 
+// listenRetryMax caps the pause between attempts to reconnect a listener.
+const listenRetryMax = 30 * time.Second
+
+// listen receives the NOTIFY messages of channel ch until the context of the
+// pool ends. It runs on its own connection, not one of the pool, so a listener
+// never takes a connection from the queries. A broken connection is reopened
+// with a growing pause; NOTIFY sent while it was down are lost, so after every
+// reconnect ChannelHandler gets a marker: a Notification of channel ch with
+// PID 0 and an empty Payload (see IsReconnectMarker) - e.g. to drop caches.
 func (c *Conn) listen(ch string) {
-	conn, err := c.Acquire(c.ctxPool)
-	if err != nil {
-		logs.ErrorLog(err, "Error acquiring connection:")
-		return
-	}
-	defer conn.Release()
+	delay := time.Second
+	for attempt := 0; c.ctxPool.Err() == nil; attempt++ {
+		start := time.Now()
+		err := c.listenOnce(ch, attempt > 0)
+		if c.ctxPool.Err() != nil {
+			return
+		}
+		if time.Since(start) > time.Minute {
+			delay = time.Second // the connection worked: start the pauses again
+		}
 
-	cTag, err := conn.Exec(c.ctxPool, "listen "+ch)
-	if err != nil {
-		logs.ErrorLog(err, "cannot open listen channel")
-		return
+		logs.ErrorLog(err, "listen channel %s: reconnect in %v", ch, delay)
+		select {
+		case <-c.ctxPool.Done():
+			return
+		case <-time.After(delay):
+		}
+		delay = min(delay*2, listenRetryMax)
+	}
+}
+
+// listenOnce opens a connection, runs LISTEN ch and passes every notification
+// to the handler until an error; reconnected sends the marker first.
+func (c *Conn) listenOnce(ch string, reconnected bool) error {
+	cfg := c.Pool.Config().ConnConfig
+	cfg.OnNotice = func(conn *pgconn.PgConn, notice *pgconn.Notice) {
+		if c.NoticeHandler != nil {
+			c.NoticeHandler(conn, notice)
+		}
 	}
 
-	logs.StatusLog("%s chan %s", cTag, ch)
+	conn, err := pgx.ConnectConfig(c.ctxPool, cfg)
+	if err != nil {
+		return errors.Wrap(err, "connect")
+	}
 	defer func() {
-		err := recover()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = conn.Close(ctx)
+	}()
+
+	cTag, err := conn.Exec(c.ctxPool, "listen "+pgx.Identifier{ch}.Sanitize())
+	if err != nil {
+		return errors.Wrap(err, "cannot open listen channel")
+	}
+	logs.StatusLog("%s chan %s", cTag, ch)
+
+	if reconnected {
+		c.notify(conn.PgConn(), &pgconn.Notification{Channel: ch})
+	}
+
+	for {
+		n, err := conn.WaitForNotification(c.ctxPool)
 		if err != nil {
-			logs.ErrorLog(errors.Wrap(err.(error), "recover listen"))
+			return errors.Wrap(err, "waiting for notification")
+		}
+		c.notify(conn.PgConn(), n)
+	}
+}
+
+// notify passes n to ChannelHandler; a panic of the handler is logged and
+// does not stop the listener.
+func (c *Conn) notify(conn *pgconn.PgConn, n *pgconn.Notification) {
+	defer func() {
+		if r := recover(); r != nil {
+			logs.ErrorLog(fmt.Errorf("panic in ChannelHandler: %v", r), n.Channel, n.Payload)
 		}
 	}()
 
-	for {
-		n, err := conn.Conn().WaitForNotification(c.ctxPool)
-		if err != nil {
-			logs.ErrorLog(err, "Error waiting for notification:")
-			return
-		}
-
-		if c.ChannelHandler != nil {
-			c.ChannelHandler(conn.Conn().PgConn(), n)
-			continue
-		}
-		// todo: implements performs of messages
-		switch n.Payload {
-		// case "all_calc":
-		// 	c.block = true
-		// case "finish_calc":
-		// 	c.block = false
-		case "exit":
-			break
-		default:
-			logs.DebugLog("PID: %d, Channel: %s, Payload: %s", n.PID, n.Channel, n.Payload)
-		}
+	if c.ChannelHandler != nil {
+		c.ChannelHandler(conn, n)
+		return
 	}
+	logs.DebugLog("PID: %d, Channel: %s, Payload: %s", n.PID, n.Channel, n.Payload)
+}
+
+// IsReconnectMarker reports whether n is the marker that listen sends after
+// reconnecting: notifications of the channel may have been lost meanwhile.
+func IsReconnectMarker(n *pgconn.Notification) bool {
+	return n != nil && n.PID == 0 && n.Payload == ""
 }
 
 func (c *Conn) addNoticeToErrLog(conn *pgxpool.Conn, args ...any) []any {

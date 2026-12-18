@@ -24,7 +24,10 @@ Conn can also be used on its own for raw SQL, still with schema-aware results:
 
 NewConnWithOptions accepts AfterConnect and BeforeAcquire (pool hooks),
 NoticeHandler (server notices), and Channels with ChannelHandler, which start a
-goroutine per channel that runs LISTEN and passes every NOTIFY to the handler.
+goroutine per channel that runs LISTEN on its own connection (outside the
+pool) and passes every NOTIFY to the handler. A broken connection is reopened;
+after that the handler gets a marker (IsReconnectMarker), since notifications
+sent meanwhile are lost.
 
 # Environment
 
