@@ -1,7 +1,7 @@
 {
   "name": "dbengine",
   "displayName": "dbEngine",
-  "version": "1.2.38",
+  "version": "1.2.39",
   "description": "Database-first design: turn DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI designs into CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, check what code generators read from it, and use the dbEngine Go library.",
   "author": {
     "name": "Ruslan Bikchentaev",

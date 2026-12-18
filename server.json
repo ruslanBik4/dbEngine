@@ -3,7 +3,7 @@
   "name": "io.github.ruslanBik4/dbengine",
   "title": "dbEngine codegen",
   "description": "DBML/Mermaid/Prisma/D2 designs to SQL DDL; typed C#, Rust, Kotlin, C++, Python data code (x402)",
-  "version": "1.2.38",
+  "version": "1.2.39",
   "websiteUrl": "https://gomc.dev/codegen.html",
   "repository": {
     "url": "https://github.com/ruslanBik4/dbEngine",
