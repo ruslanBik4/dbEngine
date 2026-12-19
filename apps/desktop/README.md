@@ -19,7 +19,7 @@ go test -tags webkit2_41 ./...
 | `packaging/linux`                        | `.desktop`, AppStream metadata, icons                                                                                     |
 | `packaging/flatpak`                      | Flathub manifest                                                                                                          |
 | `snap/snapcraft.yaml`                    | Snap Store                                                                                                                |
-| `packaging/windows`                      | MSIX manifest and tiles for the Microsoft Store                                                                           |
+| `packaging/windows`                      | MSIX manifest, tiles (`make-assets.py`) and `sideload-test.ps1` for the Microsoft Store                                   |
 | `packaging/darwin-appstore.entitlements` | Mac App Store sandbox                                                                                                     |
 | `packaging/screenshots`                  | store screenshots, 1440×900                                                                                               |
 
