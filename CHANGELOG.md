@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added: Windows app ready for the Microsoft Store
+
+- The release workflow builds dbEngine codegen for Windows on ARM64 too and attaches
+  `dbengine-codegen_windows.msixbundle` (x64 + ARM64) for the Microsoft Store, with the scaled
+  tiles and taskbar icons indexed into `resources.pri`. `PublisherDisplayName` comes from a
+  secret like the identity. With the Partner Center API secrets set, every tag is submitted to
+  the Store by `msstore publish`.
+- `apps/desktop/packaging/windows/make-assets.py` makes the tiles and icons (scale-100/200/400,
+  targetsize 16–256) from `build/appicon.png`; `sideload-test.ps1` installs a release package on
+  a Windows PC before submission. Step-by-step submission: `docs/desktop-app.md`.
+
 ### Added: Gemini CLI extension
 
 - `plugins/dbengine-gemini`: the Claude plugin for Gemini CLI — the `dbengine` MCP server (same

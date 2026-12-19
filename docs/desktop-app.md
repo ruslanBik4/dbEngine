@@ -54,9 +54,11 @@ tag and attaches to the GitHub release:
 |------------------------------------------------|---------------------------------------------------------------|
 | `dbengine-codegen_linux_amd64.tar.gz`          | direct download (binary, `.desktop`, AppStream file, icon)    |
 | `dbengine-codegen-vendor.tar.gz`               | the Go modules for the offline Flathub build                  |
-| `dbengine-codegen_windows_amd64.zip`           | direct download                                               |
+| `dbengine-codegen_windows_amd64.zip`           | direct download (x64)                                         |
+| `dbengine-codegen_windows_arm64.zip`           | direct download (ARM64: Snapdragon laptops, Surface Pro X)    |
 | `dbengine-codegen_windows_amd64-installer.exe` | installer (NSIS); Microsoft Store EXE submission              |
-| `dbengine-codegen_windows_x64.msix`            | Microsoft Store upload                                        |
+| `dbengine-codegen_windows.msixbundle`          | **Microsoft Store upload** (x64 + ARM64 in one package)       |
+| `dbengine-codegen_windows_{x64,arm64}.msix`    | the two packages inside the bundle; sideload testing          |
 | `dbengine-codegen_macos_universal.zip`         | direct download (unsigned: right-click → Open the first time) |
 | `dbengine-codegen_macos_appstore.pkg`          | Mac App Store, when the Apple secrets are set                 |
 | `SHA256SUMS-desktop`                           | checksums                                                     |
@@ -119,19 +121,70 @@ the text below).
 
 ### Microsoft Store
 
-1. Create the account in Partner Center, then **Apps and games → New product → MSIX or PWA app**
+The app goes to the Store as an **MSIX bundle**: the release workflow builds the app for x64 and
+ARM64, puts each into an MSIX with the manifest and tiles from `packaging/windows`, indexes the
+scaled icons into `resources.pri` (so Start, the taskbar and the Store show sharp icons at every
+display scale) and bundles both into `dbengine-codegen_windows.msixbundle`. Packages are not
+signed: the Store signs them.
+
+**Once:**
+
+1. Create the account in [Partner Center](https://partner.microsoft.com/dashboard) (individual or
+   company; registration is free for both: individuals since September 2025, companies since
+   May 2026). To publish as "Guild of Modern Crafts" the account must be a company account; an
+   individual account publishes under your own name. Then **Apps and games → New product → MSIX or PWA app**
    and reserve the name "dbEngine codegen".
-2. On **Product identity** copy `Package/Identity/Name` and `Package/Identity/Publisher` into the
-   GitHub secrets `MSSTORE_IDENTITY_NAME` and `MSSTORE_PUBLISHER`, and check that
-   `PublisherDisplayName` in `packaging/windows/AppxManifest.xml` is the publisher name shown
-   there. Run the workflow again (Actions → release desktop app → Run workflow, with the tag).
-3. Start a submission: pricing **Free**, category **Developer tools**, privacy policy URL, age
-   rating questionnaire (no user content, no data collection), then upload
-   `dbengine-codegen_windows_x64.msix` from the release. The Store signs the package itself.
-4. The `runFullTrust` capability needs a short justification: "A Win32 desktop app (Wails/WebView2)
-   that reads and writes files the user picks and connects to the user's database servers."
-5. Store listing: the text below, at least one screenshot 1366×768 or larger (the 1440×900 ones
-   fit), and the 300×300 logo (`packaging/windows/Assets/LargeTile.png` works as a start).
+2. On **Product management → Product identity** copy three values into GitHub secrets
+   (Settings → Secrets and variables → Actions):
+
+   | Secret                           | From Product identity                   |
+   |----------------------------------|-----------------------------------------|
+   | `MSSTORE_IDENTITY_NAME`          | `Package/Identity/Name`                 |
+   | `MSSTORE_PUBLISHER`              | `Package/Identity/Publisher` (`CN=...`) |
+   | `MSSTORE_PUBLISHER_DISPLAY_NAME` | `Package/Properties/PublisherDisplayName` |
+
+   Without them the package gets placeholder values, which the Store refuses. Then run the
+   workflow again for the tag: Actions → release desktop app → Run workflow.
+3. Optional: test the package on a Windows PC before submitting. Download
+   `dbengine-codegen_windows_x64.msix` (or `_arm64`) from the release and, in an elevated
+   PowerShell, run `apps/desktop/packaging/windows/sideload-test.ps1 <file>`: it signs a copy
+   with a throw-away certificate, installs it, and `-Uninstall` removes both. The Windows App
+   Certification Kit from the Windows SDK runs the same checks as the Store.
+
+**First submission** (by hand, in Partner Center):
+
+1. **Pricing and availability:** Free, all markets.
+2. **Properties:** category **Developer tools**, privacy policy `https://gomc.dev/privacy.html`,
+   support `https://gomc.dev/codegen.html#contact`. Product declarations: none needed.
+3. **Age ratings:** the questionnaire — no user-generated content, no communication between
+   users, no data collection, no purchases → rated for everyone.
+4. **Packages:** upload `dbengine-codegen_windows.msixbundle`. Device families: **Windows 10/11
+   Desktop** only.
+5. The `runFullTrust` capability asks for a reason ("Submission options → restricted
+   capabilities"): *"A Win32 desktop app (Wails/WebView2) that reads and writes files the user
+   picks and connects to the user's own database servers."*
+6. **Store listings:** add **English (United States)** and **Ukrainian (Ukraine)** (the manifest
+   declares both) with the text below, screenshots from `packaging/screenshots` (1440×900; the
+   Store needs 1366×768 or larger, up to 10), and the keywords. The tile logo comes from the
+   package.
+7. Submit. Certification usually takes one to three business days.
+
+**Later versions** can be submitted by the workflow on every tag. In Partner Center open
+**Account settings → User management → Microsoft Entra applications**, add an app with the
+**Manager** role and create a key. Then add the secrets:
+
+| Secret                  | Where                                                              |
+|-------------------------|--------------------------------------------------------------------|
+| `MSSTORE_TENANT_ID`     | Account settings → Organization profile → Tenants (tenant ID)      |
+| `MSSTORE_SELLER_ID`     | Account settings → Legal info → Developer (Seller ID)              |
+| `MSSTORE_CLIENT_ID`     | the Entra application's client ID                                  |
+| `MSSTORE_CLIENT_SECRET` | the key created for it                                             |
+| `MSSTORE_PRODUCT_ID`    | the app's **Store ID** (Product identity, starts with `9`)         |
+
+With them the workflow installs the
+[Microsoft Store Developer CLI](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/overview)
+and runs `msstore publish` with the bundle: it makes a new submission from the last one, with the
+same listing, and sends it to certification. The first submission still has to be done by hand.
 
 ### Windows installer return codes
 
