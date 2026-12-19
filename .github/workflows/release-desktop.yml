@@ -2,7 +2,8 @@ name: release desktop app
 
 # Builds dbEngine codegen (apps/desktop) for Linux, Windows and macOS on every
 # version tag, attaches the downloads to the GitHub release and makes the store
-# packages: the Flathub vendor archive, the Microsoft Store MSIX and, when the
+# packages: the Flathub vendor archive, the Microsoft Store MSIX bundle (x64 + arm64,
+# submitted too when the Partner Center API secrets are set) and, when the
 # Apple secrets are set, the signed Mac App Store package (uploaded too when the
 # App Store Connect key is set). See docs/desktop-app.md.
 on:
@@ -46,8 +47,14 @@ jobs:
   windows:
     runs-on: windows-latest
     env:
-      MSSTORE_IDENTITY_NAME: ${{ secrets.MSSTORE_IDENTITY_NAME }}
-      MSSTORE_PUBLISHER: ${{ secrets.MSSTORE_PUBLISHER }}
+      MSSTORE_IDENTITY_NAME: ${{ secrets.MSSTORE_IDENTITY_NAME }}           # Partner Center → Product identity
+      MSSTORE_PUBLISHER: ${{ secrets.MSSTORE_PUBLISHER }}                   # "CN=..." from the same page
+      MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ secrets.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+      MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}                   # Partner Center API (Entra ID app)
+      MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+      MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+      MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+      MSSTORE_PRODUCT_ID: ${{ secrets.MSSTORE_PRODUCT_ID }}                 # Store ID, such as 9N...
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.TAG }}" }
@@ -61,8 +68,13 @@ jobs:
           go install $env:WAILS
           choco install nsis -y --no-progress
           $env:Path += ";${env:ProgramFiles(x86)}\NSIS"
+          wails build -platform windows/arm64 -trimpath -ldflags "-X main.version=$v" -o dbengine-codegen-arm64.exe
           wails build -platform windows/amd64 -nsis -trimpath -ldflags "-X main.version=$v"
+          if (-not (Test-Path build/bin/dbengine-codegen-arm64.exe)) { throw "arm64 build missing" }
           Compress-Archive -Path build/bin/dbengine-codegen.exe -DestinationPath ../../dbengine-codegen_windows_amd64.zip
+          Copy-Item build/bin/dbengine-codegen-arm64.exe dbengine-codegen.exe
+          Compress-Archive -Path dbengine-codegen.exe -DestinationPath ../../dbengine-codegen_windows_arm64.zip
+          Remove-Item dbengine-codegen.exe
           Copy-Item build/bin/dbengine-codegen-amd64-installer.exe ../../dbengine-codegen_windows_amd64-installer.exe
       - name: msix
         shell: pwsh
@@ -71,14 +83,41 @@ jobs:
           $v = $env:TAG.TrimStart('v')
           $name = if ($env:MSSTORE_IDENTITY_NAME) { $env:MSSTORE_IDENTITY_NAME } else { 'GuildofModernCrafts.dbEnginecodegen' }
           $pub = if ($env:MSSTORE_PUBLISHER) { $env:MSSTORE_PUBLISHER } else { 'CN=Guild of Modern Crafts' }
-          New-Item -ItemType Directory msix | Out-Null
-          Copy-Item build/bin/dbengine-codegen.exe msix/
-          Copy-Item -Recurse packaging/windows/Assets msix/Assets
-          (Get-Content packaging/windows/AppxManifest.xml -Raw).
-            Replace('IDENTITY_NAME', $name).Replace('PUBLISHER', $pub).Replace('VERSION', $v).Replace('ARCH', 'x64') |
-            Set-Content msix/AppxManifest.xml -Encoding utf8
-          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
-          & $makeappx.FullName pack /o /d msix /p ../../dbengine-codegen_windows_x64.msix
+          $pubName = if ($env:MSSTORE_PUBLISHER_DISPLAY_NAME) { $env:MSSTORE_PUBLISHER_DISPLAY_NAME } else { 'Guild of Modern Crafts' }
+          $kit = Get-Item "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64" | Where-Object { Test-Path (Join-Path $_.FullName makepri.exe) } | Sort-Object FullName | Select-Object -Last 1
+          $makeappx = Join-Path $kit.FullName makeappx.exe
+          $makepri = Join-Path $kit.FullName makepri.exe
+          $manifest = Get-Content packaging/windows/AppxManifest.xml -Raw
+          New-Item -ItemType Directory bundle | Out-Null
+          foreach ($a in @(@{ arch = 'x64'; exe = 'build/bin/dbengine-codegen.exe' }, @{ arch = 'arm64'; exe = 'build/bin/dbengine-codegen-arm64.exe' })) {
+            $d = "msix-$($a.arch)"
+            New-Item -ItemType Directory $d | Out-Null
+            Copy-Item $a.exe "$d/dbengine-codegen.exe"
+            Copy-Item -Recurse packaging/windows/Assets "$d/Assets"
+            $manifest.Replace('{{IDENTITY_NAME}}', $name).Replace('{{PUBLISHER_DISPLAY_NAME}}', $pubName).
+              Replace('{{PUBLISHER}}', $pub).Replace('{{VERSION}}', $v).Replace('{{ARCH}}', $a.arch) |
+              Set-Content "$d/AppxManifest.xml" -Encoding utf8
+            # resources.pri lets Windows pick the scale-* and targetsize-* icons
+            & $makepri createconfig /cf "$d.priconfig.xml" /dq en-US /pv 10.0.0 /o
+            if ($LASTEXITCODE) { throw "makepri createconfig failed" }
+            & $makepri new /pr $d /cf "$d.priconfig.xml" /mn "$d/AppxManifest.xml" /of "$d/resources.pri" /o
+            if ($LASTEXITCODE) { throw "makepri new failed" }
+            & $makeappx pack /o /d $d /p "bundle/dbengine-codegen_windows_$($a.arch).msix"
+            if ($LASTEXITCODE) { throw "makeappx pack failed for $($a.arch)" }
+          }
+          & $makeappx bundle /o /bv "$v.0" /d bundle /p ../../dbengine-codegen_windows.msixbundle
+          if ($LASTEXITCODE) { throw "makeappx bundle failed" }
+          Copy-Item bundle/*.msix ../../
+      - name: install Microsoft Store CLI
+        if: env.MSSTORE_CLIENT_SECRET != '' && env.MSSTORE_PRODUCT_ID != ''
+        uses: microsoft/setup-msstore-cli@v1
+      - name: submit to Microsoft Store
+        if: env.MSSTORE_CLIENT_SECRET != '' && env.MSSTORE_PRODUCT_ID != ''
+        shell: pwsh
+        run: |
+          msstore reconfigure --tenantId $env:MSSTORE_TENANT_ID --sellerId $env:MSSTORE_SELLER_ID `
+            --clientId $env:MSSTORE_CLIENT_ID --clientSecret $env:MSSTORE_CLIENT_SECRET
+          msstore publish dbengine-codegen_windows.msixbundle -id $env:MSSTORE_PRODUCT_ID -v
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: "dbengine-codegen_windows*" }
 
