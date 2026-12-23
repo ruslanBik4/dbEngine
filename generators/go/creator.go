@@ -141,8 +141,15 @@ func (c *Creator) MakeInterfaceDB() error {
 	return writeGoFile(path.Join(c.cfg.Dst, "database")+".go", buf.Bytes())
 }
 
-// writeGoFile writes gofmt-ed source; on a format error the raw source is kept for inspection.
+// writeGoFile removes imports the source doesn't use, then writes gofmt-ed source;
+// on a format error the raw source is kept for inspection.
 func writeGoFile(name string, src []byte) error {
+	if pruned, err := tpl.PruneUnusedImports(src); err != nil {
+		logs.ErrorLog(err, "prune unused imports of %s (file is checked as is)", name)
+	} else {
+		src = pruned
+	}
+
 	formatted, err := format.Source(src)
 	if err != nil {
 		logs.ErrorLog(err, "gofmt %s (file is written unformatted)", name)
