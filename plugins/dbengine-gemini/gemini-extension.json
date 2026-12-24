@@ -1,6 +1,6 @@
 {
   "name": "dbengine",
-  "version": "1.2.39",
+  "version": "1.2.40",
   "description": "Database-first toolkit: turn DBML, Mermaid, Prisma, D2, draw.io, PlantUML or OpenAPI designs into CREATE TABLE DDL for PostgreSQL, MySQL/MariaDB, SQLite or Oracle, read live database schemas, and generate data-access code in C#, Rust, Kotlin, C++ and Python that uses each database's own types and SQL.",
   "mcpServers": {
     "dbengine": {
