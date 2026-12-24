@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MSIX for the Microsoft Store. Identity Name and Publisher come from Partner Center
-     (Product identity page) and are put in by the release workflow from the secrets
-     MSSTORE_IDENTITY_NAME and MSSTORE_PUBLISHER; PublisherDisplayName must match too. -->
+<!-- MSIX for the Microsoft Store. The {{...}} tokens are put in by the release workflow:
+     Identity Name, Publisher and PublisherDisplayName from the Partner Center page
+     "Product identity" (secrets MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER,
+     MSSTORE_PUBLISHER_DISPLAY_NAME), the version from the tag, ARCH x64 or arm64. -->
 <Package xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          IgnorableNamespaces="uap rescap">
-    <Identity Name="IDENTITY_NAME" Publisher="PUBLISHER" Version="VERSION.0" ProcessorArchitecture="ARCH"/>
+    <Identity Name="{{IDENTITY_NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}.0" ProcessorArchitecture="{{ARCH}}"/>
     <Properties>
         <DisplayName>dbEngine codegen</DisplayName>
-        <PublisherDisplayName>Guild of Modern Crafts</PublisherDisplayName>
+        <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
         <Logo>Assets\StoreLogo.png</Logo>
         <Description>Turn database designs and DDL into data-access code</Description>
     </Properties>
