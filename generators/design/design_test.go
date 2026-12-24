@@ -215,6 +215,69 @@ func TestDBMLDetails(t *testing.T) {
 	}
 }
 
+// TestDBMLOneLineIndexes reads an indexes block written on one line.
+func TestDBMLOneLineIndexes(t *testing.T) {
+	m, err := Parse("dbml", "Table a {\n id int [pk]\n s int\n indexes { (id, s) [unique] }\n}\nTable b {\n id int [pk]\n}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Tables) != 2 || len(m.Tables[0].Indexes) != 1 {
+		t.Fatalf("got %d tables, first with indexes %v", len(m.Tables), m.Tables[0].Indexes)
+	}
+	if ix := m.Tables[0].Indexes[0]; !ix.Unique || strings.Join(ix.Columns, ",") != "id,s" {
+		t.Errorf("index: %+v", ix)
+	}
+}
+
+// TestDBMLSameRefTwice: a reference both inline and as Ref: is one foreign key.
+func TestDBMLSameRefTwice(t *testing.T) {
+	const tables = "Table a {\n id int [pk]\n}\nTable b {\n id int [pk]\n a_id int [ref: > a.id]\n}\n"
+	for _, ref := range []string{"Ref: b.a_id > a.id [delete: cascade]", "Ref: a.id < b.a_id [delete: cascade]"} {
+		for _, src := range []string{tables + ref + "\n", ref + "\n" + tables} {
+			m, err := Parse("dbml", src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(m.Refs) != 1 || !strings.EqualFold(m.Refs[0].OnDelete, "cascade") {
+				t.Errorf("%s: got %d refs, want one with ON DELETE CASCADE", ref, len(m.Refs))
+			}
+		}
+	}
+}
+
+// TestPluginSkillExamples: the DBML examples the plugins teach must work on every database.
+func TestPluginSkillExamples(t *testing.T) {
+	files, err := filepath.Glob("../../plugins/*/skills/database-design/SKILL.md")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no skills found: %v", err)
+	}
+	for _, file := range files {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rest, ok := strings.Cut(string(text), "```dbml\n")
+		src, _, closed := strings.Cut(rest, "```")
+		if !ok || !closed {
+			t.Errorf("%s: no dbml example", file)
+			continue
+		}
+		m, err := Parse("dbml", src)
+		if err != nil {
+			t.Errorf("%s: %v", file, err)
+			continue
+		}
+		if len(m.Refs) != 1 {
+			t.Errorf("%s: %d references, want 1", file, len(m.Refs))
+		}
+		for _, driver := range Drivers {
+			if _, err := m.DDL(driver); err != nil {
+				t.Errorf("%s: %s: %v", file, driver, err)
+			}
+		}
+	}
+}
+
 func TestMermaidInference(t *testing.T) {
 	m := load(t, "shop.mmd")
 	want := map[string]string{

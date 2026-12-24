@@ -41,7 +41,9 @@ Table orders {
   customer_id int [not null, ref: > customers.id]
   status order_status [not null, default: 'new']
   total decimal(12,2) [not null, default: 0]
-  indexes { (customer_id, status) }
+  indexes {
+    (customer_id, status)
+  }
 }
 ```
 

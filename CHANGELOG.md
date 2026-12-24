@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed: DBML designs
+
+- `indexes { (a, b) }` on one line is read; it failed with `expected a name, found ""`.
+- A reference written twice, inline and as `Ref:`, makes one foreign key with the actions of both.
+  It made two constraints with the same name, which PostgreSQL refuses.
+- The DBML example of the `database-design` skill works, and a test keeps it so.
+  `/dbengine:generate` names the draw.io, PlantUML and OpenAPI files it takes.
+
 ### Added: Windows app ready for the Microsoft Store
 
 - The release workflow builds dbEngine codegen for Windows on ARM64 too and attaches

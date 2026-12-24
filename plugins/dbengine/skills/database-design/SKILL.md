@@ -40,12 +40,15 @@ Table customers {
 
 Table orders {
   id bigint [pk, increment]
-  customer_id int [not null, ref: > customers.id]
+  customer_id int [not null]
   status order_status [not null, default: 'new']
   total decimal(12,2) [not null, default: 0]
-  indexes { (customer_id, status) }
+  indexes {
+    (customer_id, status)
+  }
 }
-Ref: orders.customer_id > customers.id [delete: cascade]   // or inline ref
+// without an action, `ref: > customers.id` in the column settings is enough; write it once
+Ref: orders.customer_id > customers.id [delete: cascade]
 ```
 
 Good designs for dbEngine:

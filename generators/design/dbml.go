@@ -5,6 +5,8 @@
 package design
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/ruslanBik4/dbEngine/generators/schema"
@@ -473,7 +475,7 @@ func (p *dbmlParser) indexes(t *Table) error {
 		default:
 			t.Indexes = append(t.Indexes, ix)
 		}
-		p.skipLine()
+		p.skipToEnd()
 	}
 }
 
@@ -645,6 +647,17 @@ func (p *dbmlParser) finish() error {
 			case "update":
 				ref.OnUpdate = strings.TrimSpace(action)
 			}
+		}
+		// the same reference written twice (inline and as Ref:) is one foreign key
+		if i := slices.IndexFunc(p.m.Refs, func(o *Ref) bool {
+			return o.Table == ref.Table && o.RefTable == ref.RefTable &&
+				slices.Equal(o.Columns, ref.Columns) && slices.Equal(o.RefColumns, ref.RefColumns)
+		}); i >= 0 {
+			old := p.m.Refs[i]
+			old.Name = cmp.Or(ref.Name, old.Name)
+			old.OnDelete = cmp.Or(ref.OnDelete, old.OnDelete)
+			old.OnUpdate = cmp.Or(ref.OnUpdate, old.OnUpdate)
+			continue
 		}
 		p.m.Refs = append(p.m.Refs, ref)
 	}
