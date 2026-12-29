@@ -6,14 +6,14 @@ require (
 	github.com/go-errors/errors v1.5.1
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/iancoleman/strcase v0.3.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/pkg/errors v0.9.1
 	github.com/richardlehane/mscfb v1.0.10
 	github.com/ruslanBik4/gotools v0.0.4
 	github.com/ruslanBik4/logs v0.1.8
 	github.com/sijms/go-ora/v2 v2.9.0
 	github.com/stretchr/testify v1.12.1
-	github.com/valyala/fasthttp v1.83.0
+	github.com/valyala/fasthttp v1.84.0
 	github.com/valyala/quicktemplate v1.8.0
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/image v0.49.0
