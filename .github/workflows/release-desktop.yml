@@ -26,7 +26,7 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: "${{ env.TAG }}" }
       - uses: actions/setup-go@v5
         with: { go-version-file: apps/desktop/go.mod, cache-dependency-path: apps/desktop/go.sum }
@@ -56,7 +56,7 @@ jobs:
       MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
       MSSTORE_PRODUCT_ID: ${{ secrets.MSSTORE_PRODUCT_ID }}                 # Store ID, such as 9N...
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: "${{ env.TAG }}" }
       - uses: actions/setup-go@v5
         with: { go-version-file: apps/desktop/go.mod, cache-dependency-path: apps/desktop/go.sum }
@@ -133,7 +133,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: "${{ env.TAG }}" }
       - uses: actions/setup-go@v5
         with: { go-version-file: apps/desktop/go.mod, cache-dependency-path: apps/desktop/go.sum }
